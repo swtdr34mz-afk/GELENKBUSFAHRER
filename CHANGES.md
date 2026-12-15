@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.4
 - New: the Mac app has its own icon. <!-- no-announce -->
 - Fix: built with JUCE 8.0.15 (window under Wine). <!-- no-announce -->
 
