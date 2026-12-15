@@ -70,6 +70,19 @@ struct Core {
 /* the four OTA stages of the classic 24 dB low pass: each a one-pole whose input saturates as a transconductor does,
  * the resonance taken from the last stage, one sample late at twice the rate. As in the original the bass thins as
  * the resonance rises (only part of it made up); at the top it sings by itself, a near sine */
+/* tanh without the aliasing (first-order antiderivative anti-aliasing): the drive clips hard at high notes */
+struct TanhAA {
+    float xp = 0.0f, Fp = 0.0f;
+    static inline float lc(float x) { const float a = std::fabs(x); return a + std::log1p(std::exp(-2.0f * a)) - 0.69314718f; }
+    inline float run(float x)
+    {
+        const float F = lc(x), dx = x - xp;
+        const float y = std::fabs(dx) > 1e-4f ? (F - Fp) / dx : std::tanh(0.5f * (x + xp));
+        xp = x; Fp = F;
+        return y;
+    }
+};
+
 struct Ladder {
     float s[4] = {}, y = 0.0f;
     void clear() { std::memset(s, 0, sizeof s); y = 0.0f; }
@@ -239,7 +252,8 @@ struct Voice {
     HalfBand hb;
     float nlp = 0.0f, dcX = 0.0f, dcY = 0.0f, cutSm = 80.0f, panL = 0.707f, panR = 0.707f, detune = 0.0f;
     float drift = 0.0f, driftT = 0.0f;
-    float nLo = 0.0f, nAud = 0.0f, nCv = 0.0f;                           /* (the noise circuit: one source for the mixer and the modulator) */
+    float nLo = 0.0f, nAud = 0.0f, nCv = 0.0f;
+    TanhAA aaPre, aaPost;                                                 /* (the DRIVE's two stages) */                           /* (the noise circuit: one source for the mixer and the modulator) */
     int driftN = 0;
     uint32_t rng = 0x9E3779B9u;
     bool sounding() const { return gate || e1.stage != 0 || e2.stage != 0 || genv > 1e-5f || fart.on; }
@@ -769,7 +783,12 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
             const float kRes = 4.1f * std::pow(D.sRes / 0.82f, 1.2f);
             const float comp = 1.0f + 0.3f * std::min(kRes, 4.4f);   /* (only part of the bass made up: the thinning stays) */
             const float cut0 = 15.5f + D.sCut[1] * 120.0f;
-            const float driveG = 1.0f + D.sDrive * D.sDrive * 6.0f, driveC = 1.0f / (1.0f + D.sDrive * 1.8f);
+            const float dv = D.sDrive;
+            /* DRIVE pushes the mix into the filter AND the filter into the VCA (as overdriving a real voice does): before the
+             * filter it is asymmetric (a transistor stage: even harmonics, a growl), after it the VCA's top rounds off - so it
+             * bites even with the filter nearly shut. Louder a little with more drive, as hardware is */
+            const float driveG = 1.0f + dv * dv * 5.0f, driveB = 0.3f * dv, driveB0 = std::tanh(driveB), driveN = 1.0f / (1.0f + dv * dv * 3.2f);
+            const float postG = 1.0f + dv * dv * 40.0f, driveC = std::pow(10.0f, (-11.3f * std::pow(std::tanh(5.0f * dv), 1.5f) + 2.0f * std::max(0.0f, dv - 0.5f)) / 20.0f);   /* (measured: about +3 dB at full drive, no pumping) */
             /* -- the LFO: triangle, square, random (sample and hold), noise - the noise raw, at the full rate (the
                classic's: a rough, breathing grain on whatever it moves), saw, sine */
             bool wrap = false;
@@ -863,10 +882,11 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
                     h.vco.tick(clampf(incK, 1e-6f, 0.45f), pw, subT, sw, pl, tr, sb);
                     const float nzA = h.nAud * 1.08f;
                     float x = pl * D.sLv[0] * 0.75f + sw * D.sLv[1] * 0.85f + tr * D.sLv[2] * 0.9f + sb * D.sLv[3] * 0.8f + nzA * D.sLv[4] * 0.9f;
-                    x *= driveG;
+                    if (dv > 1e-3f) x = (h.aaPre.run(x * driveG + driveB) - driveB0) * driveN * 1.4f;
                     const float fc = clampf(fastHz(cutK), 10.0f, D.srOS * 0.36f);
                     const float g = tanW(PI * fc / D.srOS), G = g / (1.0f + g);
-                    float y = h.lp.run(x * 0.7f, G, kR) * comp * driveC;
+                    float y = h.lp.run(x * 0.7f, G, kR) * comp;
+                    if (dv > 1e-3f) y = h.aaPost.run(y * postG) * driveC;
                     float o = amp * cd.level * y;
                     os[k] = softT(o * 0.85f) * 1.18f;                              /* (the VCA: soft at its top) */
                 }

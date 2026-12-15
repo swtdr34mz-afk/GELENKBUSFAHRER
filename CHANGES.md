@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- DRIVE really drives now: a growl before the filter and grit after it, even with the filter nearly shut, without aliasing
 
 ## 1.0.2
 - Knobs, faders and switches stand out better from the black panel (a little light on their edges)

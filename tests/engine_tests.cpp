@@ -194,6 +194,32 @@ int main()
             CHECK(r.finite && r.peak <= 0.7080f, "random patch %d: peak %.3f", t, r.peak);
         }
     }
+    /* 6c. DRIVE bites: at a low cutoff, full drive adds clear grit and stays within a few dB (it did next to nothing) */
+    {
+        auto grit = [&](int drive, float &level) {
+            Engine e;
+            Program p = open();
+            p.p[P_DRIVE] = (int16_t)drive; p.p[P_CUT] = 550; p.p[P_RES] = 200; p.p[P_SAW] = 1000; p.p[P_PULSE] = 0; p.p[P_SUB] = 0;
+            p.p[P_FENV] = 0; p.p[P_S2] = 1000; p.p[P_HALL] = 0;
+            fresh(e, p);
+            e.noteOn(1, 36, 1.0f);
+            Run r = play(e, (int)SR);
+            double all = 0.0, hi = 0.0, l1 = 0.0, l2 = 0.0, l3 = 0.0;
+            for (size_t i = 12000; i < r.L.size(); i++) {   /* (the top: three one-pole high passes at ~1 kHz) */
+                const double x = r.L[i];
+                l1 += (x - l1) * 0.123; const double h1 = x - l1;
+                l2 += (h1 - l2) * 0.123; const double h2 = h1 - l2;
+                l3 += (h2 - l3) * 0.123; const double h3 = h2 - l3;
+                all += x * x; hi += h3 * h3;
+            }
+            level = (float)(10.0 * std::log10(all / (double)(r.L.size() - 12000)));
+            return (float)(10.0 * std::log10(hi / all));
+        };
+        float l0, l1;
+        const float g0 = grit(0, l0), g1 = grit(1000, l1);
+        CHECK(g1 - g0 > 10.0f, "DRIVE adds no grit");
+        CHECK(l1 - l0 > -1.0f && l1 - l0 < 6.0f, "DRIVE changes the level too much");
+    }
     /* 6b. ARP + HOLD: a chord played and let go key by key keeps all its notes (was: only the last one) */
     {
         Engine e;
