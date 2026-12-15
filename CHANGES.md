@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Filter: the resonance gives out towards the very top, as an analogue filter's does - no piercing whistle with CUTOFF and RESONANCE all the way up. Self-oscillation below 10 kHz plays as before. <!-- no-announce -->
 
 ## 1.0.4
 - New: the Mac app has its own icon. <!-- no-announce -->
