@@ -1574,10 +1574,10 @@ void Panel::build()
         b->setBounds(juce::Rectangle<float>(x, 22, w, 32).toNearestInt());
         return b;
     };
-    band("KEYS", 1470, 80, [this] { if (onKeys) onKeys(true); })->tipLabel = "KEYBOARD (FOLD OUT / IN)";
-    band("SAVE", 1556, 70, [this] { writeDialog(); });
-    band("EDIT", 1632, 64, [this] { showEdit(true); });
-    auto *ph = band("PHONE", 1702, 84, [] {});
+    band("KEYS", 1420, 80, [this] { if (onKeys) onKeys(true); })->tipLabel = "KEYBOARD (FOLD OUT / IN)";
+    band("SAVE", 1506, 70, [this] { writeDialog(); });
+    band("EDIT", 1582, 64, [this] { showEdit(true); });
+    auto *ph = band("PHONE", 1652, 84, [] {});
     ph->onClick = [this, ph] { proc.remote.showPanel(*this, ph->getBounds()); };
 }
 
@@ -1910,7 +1910,7 @@ void GelenkbusfahrerEditor::paint(juce::Graphics &g) { g.fillAll(juce::Colour(0x
 void GelenkbusfahrerEditor::placeHelp()
 {
     /* (in the top band, right of PHONE; placed by the width: the keyboard changes the height) */
-    help.place(1830.0f / GelenkbusfahrerPanel::W, -38.0f / GelenkbusfahrerPanel::W, 0.019f);
+    help.place(1792.0f / GelenkbusfahrerPanel::W, -38.0f / GelenkbusfahrerPanel::W, 0.019f);
 }
 
 void GelenkbusfahrerEditor::showEdit(bool on)

@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- A Ko-fi button beside the ?
 - ARP + HOLD: a chord stays whole after you let go of the keys (it played only the last note)
 
 ## 1.0.0
