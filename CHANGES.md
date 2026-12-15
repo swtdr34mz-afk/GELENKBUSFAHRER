@@ -1,3 +1,4 @@
 # Changes
 
 ## Unreleased
+- [major] GELENKBUSFAHRER: a fader monosynth in the classic one-oscillator style - pulse, saw, triangle, a sub locked to the oscillator, noise, drive, a 24 dB OTA filter, two envelopes, VCA ENV 2 / GATE / CYCLE / DRONE, LFO with raw noise and audio rate, glide, a big shimmering TUNNEL reverb, arpeggiator with trigger edit, 64-step sequencer with velocity per step, a fold-out keyboard - and the driver's STOP button

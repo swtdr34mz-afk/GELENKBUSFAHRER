@@ -1,0 +1,7 @@
+build/
+.DS_Store
+*.user
+.vs/
+mpc/build/
+*.pkg
+build-tests/
