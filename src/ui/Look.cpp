@@ -112,7 +112,7 @@ void setTheme(int t)
         col::capTop = Colour(0xffefe8d8); col::capBottom = Colour(0xffcfc6b2); col::skirt = Colour(0xff151618);
     } else if (t == 9) { /* GELENKBUSFAHRER: a charcoal fader synth, white print, one green light; the switches' stripes orange */
         col::chassis = Colour(0xff2a2c2f); col::legend = Colour(0xffe8eaea); col::line = Colour(0xff6d7276); col::ink = Colour(0xff0d0e0f);
-        col::accent = Colour(0xff3cf26e); col::accentDeep = Colour(0xff0f9e3a); col::accentOff = Colour(0xff0d2414);
+        col::accent = Colour(0xff3fe4ff); col::accentDeep = Colour(0xff0b8fbf); col::accentOff = Colour(0xff0a2027);
         col::plateTop = Colour(0xff222427); col::plateBottom = Colour(0xff1a1b1d); col::amber = Colour(0xffff8a1c);
         col::capTop = Colour(0xff2c2e31); col::capBottom = Colour(0xff151618); col::skirt = Colour(0xff0e0f10);
     } else if (t == 8) { /* GELENKBUSFAHRER: an anthracite powder coat (a bus's dashboard), warm off-white print, one signal-red light */
