@@ -8,6 +8,9 @@
 #include <algorithm>
 #include <cstring>
 
+#ifndef RES_TOP_CUT
+#define RES_TOP_CUT 0.75f   /* (the share the resonance loses at 17.5 kHz: measured, a whistle 27 dB under the note) */
+#endif
 namespace gb
 {
 namespace
@@ -885,7 +888,10 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
                     if (dv > 1e-3f) x = (h.aaPre.run(x * driveG + driveB) - driveB0) * driveN * 1.4f;
                     const float fc = clampf(fastHz(cutK), 10.0f, D.srOS * 0.36f);
                     const float g = tanW(PI * fc / D.srOS), G = g / (1.0f + g);
-                    float y = h.lp.run(x * 0.7f, G, kR) * comp;
+                    /* the resonance gives out towards the very top, as an analogue filter's does: no piercing whistle
+                     * with CUTOFF and RESONANCE all the way up (from 10 kHz to 17.5 kHz; below as before) */
+                    const float tt = clampf((std::log2(fc) - 13.29f) * (1.0f / 0.81f), 0.0f, 1.0f);
+                    float y = h.lp.run(x * 0.7f, G, kR * (1.0f - RES_TOP_CUT * tt * (2.0f - tt))) * comp;
                     if (dv > 1e-3f) y = h.aaPost.run(y * postG) * driveC;
                     float o = amp * cd.level * y;
                     os[k] = softT(o * 0.85f) * 1.18f;                              /* (the VCA: soft at its top) */
