@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Knobs, faders and switches stand out better from the black panel (a little light on their edges)
 
 ## 1.0.1
 - LFO NOISE: one analog noise source for the mixer and the modulator, as on the classic; the mod wheel takes the noise too

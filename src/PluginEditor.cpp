@@ -73,6 +73,18 @@ void litWindow(juce::Graphics &g, juce::Rectangle<float> r, float on, Colour c, 
     g.fillRoundedRectangle(r.withSizeKeepingCentre(r.getWidth() * 0.55f, juce::jmax(1.0f, r.getHeight() * 0.28f)), rad * 0.5f);
 }
 
+/* a hair of the lamp on a dark cap's upper and left edge, so black parts read on the black panel */
+static void rimLight(juce::Graphics &g, juce::Rectangle<float> r, float rad)
+{
+    juce::Path p;
+    p.addRoundedRectangle(r, rad);
+    g.saveState();
+    g.reduceClipRegion(r.withHeight(r.getHeight() * 0.5f).toNearestInt());
+    g.setGradientFill(juce::ColourGradient(juce::Colours::white.withAlpha(0.30f), r.getX(), r.getY(), juce::Colours::white.withAlpha(0.0f), r.getRight(), r.getY() + r.getHeight() * 0.5f, false));
+    g.strokePath(p, juce::PathStrokeType(1.0f));
+    g.restoreState();
+}
+
 /* ------------------------------------------------------------------------------- a fader --- */
 /* a long-throw fader: its slot and scale are printed on the panel; here the black cap, its grip ridges, its lit
  * window (green, glowing from inside); every cap a hair off and worn its own way */
@@ -97,9 +109,9 @@ public:
             g.fillRoundedRectangle(r.translated(2.5f, 4.0f).expanded(1.0f + t * 4.0f), 4.0f + t * 3.0f);
         }
         /* the body: satin black plastic, lit from the top left */
-        g.setGradientFill(ColourGradient(Colour(0xff1a1b1d), r.getX(), r.getY(), Colour(0xff08090a), r.getX(), r.getBottom(), false));
+        g.setGradientFill(ColourGradient(Colour(0xff2b2d31), r.getX(), r.getY(), Colour(0xff0d0e10), r.getX(), r.getBottom(), false));
         g.fillRoundedRectangle(r, 3.5f);
-        g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.045f), r.getX(), 0, Colours::transparentWhite, r.getX() + 9.0f, 0, false));
+        g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.08f), r.getX(), 0, Colours::transparentWhite, r.getX() + 9.0f, 0, false));
         g.fillRoundedRectangle(r, 3.5f);
         /* the two grips: a raised lip at each end, its ridges */
         for (int e = 0; e < 2; e++) {
@@ -126,6 +138,7 @@ public:
         g.fillRoundedRectangle(r.reduced(2.0f, 12.0f), 2.0f);
         g.setColour(Colours::black.withAlpha(0.6f));
         g.drawRoundedRectangle(r, 3.5f, 0.8f);
+        rimLight(g, r.reduced(0.6f), 3.0f);
     }
     void poll() override
     {
@@ -215,11 +228,11 @@ public:
             g.setColour(Colours::black.withAlpha(0.12f * (1.0f - t)));
             g.fillRoundedRectangle(r.translated(2.5f, 4.0f).expanded(1.0f + t * 3.0f), 5.0f + t * 3.0f);
         }
-        g.setGradientFill(ColourGradient(Colour(0xff1c1d20), r.getX(), r.getY(), Colour(0xff08090a), r.getX(), r.getBottom(), false));
+        g.setGradientFill(ColourGradient(Colour(0xff2c2e32), r.getX(), r.getY(), Colour(0xff0d0e10), r.getX(), r.getBottom(), false));
         g.fillRoundedRectangle(r, 5.0f);
         /* its face bends back at the top (a ramp for the thumb) */
         auto top = r.withHeight(CH * 0.42f);
-        g.setGradientFill(ColourGradient(Colour(0xff2a2c30), 0, top.getY(), Colour(0xff131416), 0, top.getBottom(), false));
+        g.setGradientFill(ColourGradient(Colour(0xff3c3e43), 0, top.getY(), Colour(0xff1a1b1e), 0, top.getBottom(), false));
         g.fillRoundedRectangle(top.reduced(1.0f), 4.5f);
         g.setColour(Colours::white.withAlpha(0.07f + 0.06f * wear));
         g.drawHorizontalLine((int)top.getBottom(), r.getX() + 3.0f, r.getRight() - 3.0f);
@@ -235,6 +248,7 @@ public:
         g.fillRect(st.withWidth(2.0f).translated(st.getWidth() - 2.0f, 0.0f));
         g.setColour(Colours::black.withAlpha(0.7f));
         g.drawRoundedRectangle(r, 5.0f, 0.8f);
+        rimLight(g, r.reduced(0.8f), 4.5f);
     }
     void poll() override
     {
@@ -308,6 +322,16 @@ public:
         g.setColour(paint.withMultipliedBrightness(0.62f).withAlpha(0.85f - 0.4f * wear));
         g.drawLine(cx + sx * R * 0.71f, cy + sy * R * 0.71f, cx + sx * R * 0.8f, cy + sy * R * 0.8f, w * 0.9f);
         g.drawImage(imgs.gloss, r, juce::RectanglePlacement::stretchToFit);
+        {   /* the lamp catches the knob's edge (up to the left): the knob stands out of the black panel */
+            juce::Path arc;
+            arc.addCentredArc(cx, cy, R * 0.96f, R * 0.96f, 0.0f, -2.6f, 0.4f, true);
+            g.setColour(juce::Colours::white.withAlpha(0.26f));
+            g.strokePath(arc, juce::PathStrokeType(1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            juce::Path ring;
+            ring.addEllipse(cx - R * 0.98f, cy - R * 0.98f, R * 1.96f, R * 1.96f);
+            g.setColour(juce::Colours::white.withAlpha(0.08f));
+            g.strokePath(ring, juce::PathStrokeType(0.9f));
+        }
     }
     void poll() override
     {
@@ -1621,7 +1645,7 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         clip.addRoundedRectangle(body, 14.0f);
         g.reduceClipRegion(clip);
         g.drawImage(coat, body, RectanglePlacement::stretchToFit);
-        g.setColour(Colour(0xff141517).withAlpha(0.78f));   /* (a deep black over the coat's grain) */
+        g.setColour(Colour(0xff141517).withAlpha(0.72f));   /* (a deep black over the coat's grain) */
         g.fillRect(body);
         /* the edge: lit along the top, a shadow under the band's lip */
         g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.35f), 0, body.getY(), Colours::transparentBlack, 0, body.getY() + 10.0f, false));
