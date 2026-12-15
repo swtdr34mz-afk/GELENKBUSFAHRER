@@ -227,6 +227,36 @@ jobs:
           [ $# -gt 0 ] || { echo "no files to upload"; exit 0; }
           gh release upload "$TAG" "$@" --clobber -R "$GITHUB_REPOSITORY"
 
+  # the Mac download as a player gets it, on an Apple Silicon Mac: VST3 loaded twice (pluginval), the AU (auval)
+  mac-load:
+    needs: [plan, build]
+    if: ${{ needs.plan.outputs.mac == 'true' && !inputs.only_mac }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: GELENKBUSFAHRER-macOS
+      - name: load like a player
+        shell: bash
+        run: |
+          set -e
+          z=$(ls GELENKBUSFAHRER-*macOS.zip | head -1); ditto -x -k "$z" .
+          d=GELENKBUSFAHRER-macOS
+          uname -m; lipo -info "$d/GELENKBUSFAHRER.vst3/Contents/MacOS/GELENKBUSFAHRER"
+          codesign --verify --deep --strict "$d/GELENKBUSFAHRER.vst3"
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o pv.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip
+          ditto -x -k pv.zip .
+          pv=pluginval.app/Contents/MacOS/pluginval
+          for start in 1 2; do echo "--- VST3, start $start"; $pv --strictness-level 5 --timeout-ms 300000 --validate "$d/GELENKBUSFAHRER.vst3"; done
+          if [ -d "$d/GELENKBUSFAHRER.component" ]; then
+            echo "--- AU"
+            mkdir -p ~/Library/Audio/Plug-Ins/Components
+            cp -R "$d/GELENKBUSFAHRER.component" ~/Library/Audio/Plug-Ins/Components/
+            killall -9 AudioComponentRegistrar 2>/dev/null || true
+            auval -v aumu GbFr Swtd
+          fi
+
   # a release whose Mac build never got a Mac (GitHub's Macs of that kind all busy): the Mac again, on the other kind
   mac-fallback:
     needs: [plan, build]

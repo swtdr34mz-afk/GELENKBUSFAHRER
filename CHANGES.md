@@ -1,6 +1,9 @@
 # Changes
 
 ## Unreleased
+- New: a small Ko-fi button beside the ? (and "Support me on Ko-fi" in its menu). <!-- no-announce -->
+- New: the Mac app has its own icon. <!-- no-announce -->
+- Fix: built with JUCE 8.0.15 (window under Wine). <!-- no-announce -->
 
 ## 1.0.3
 - DRIVE really drives now: a growl before the filter and grit after it, even with the filter nearly shut, without aliasing
