@@ -14,7 +14,6 @@ static const char *const VMODE_NAME[NVCAMODE] = {"Env 2", "Gate", "Cycle", "Dron
 const char *const LWAVE_NAME[NLFOWAVE] = {"Triangle", "Square", "Random", "Noise", "Saw", "Sine"};
 static const char *const LRETRIG_NAME[NLFORETRIG] = {"On", "Off", "Free"};
 static const char *const PORTA_NAME[NPORTA] = {"Off", "On", "Auto"};
-const char *const VOICES_NAME[NVOICEMODE] = {"Mono", "Poly 6", "Unison 6"};
 const char *const MODE_NAME[NMODE] = {"Off", "Arp", "Seq"};
 const char *const ARPMODE_NAME[NARPMODE] = {"Down", "Down & Up", "Up & Down", "Up", "Random"};
 const char *const RATE_NAME[NRATE] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
@@ -63,8 +62,6 @@ const ParamDef PARAMS[NPARAM] = {
     CH("lretrig", "LFO Retrig", NLFORETRIG, LR_FREE, LRETRIG_NAME),
     CH("porta", "Glide Mode", NPORTA, PO_OFF, PORTA_NAME),
     KN("glide", "Glide Speed", 250),
-    CH("voices", "Voices", NVOICEMODE, VO_MONO, VOICES_NAME),
-    KN("detune", "Unison Detune", 300),
     {"bendrange", "Bend Range", 1, 12, 2, K_NUM, nullptr},
     KN("bvcf", "Bender VCF", 0),
     KN("modlfo", "Mod Lever LFO", 500),
@@ -83,6 +80,7 @@ const ParamDef PARAMS[NPARAM] = {
     KN("halltime", "Hall Time", 550),
     KN("halltone", "Hall Tone", 400),
     KN("hallshim", "Hall Shimmer", 0),
+    OO("fart", "Gelenkbusfahrer", 0),
 };
 
 void paramText(int p, int v, char *out, int n)
@@ -111,7 +109,6 @@ std::string tipName(int p)
     case P_PORTA: return "GLIDE MODE";
     case P_GLIDE: return "GLIDE SPEED";
     case P_HALL: return "GLIDE HALL";
-    case P_VOICES: return "GLIDE VOICES";
     case P_LWAVE: return "MODULATOR WAVEFORM";
     case P_LRATE: return "MODULATOR LFO RATE";
     case P_LDELAY: return "MODULATOR DELAY";
@@ -138,6 +135,7 @@ std::string tipName(int p)
     case P_HOLD: return "ARP SEQ HOLD";
     case P_TEMPO: case P_INTCLOCK: return "ARP SEQ TEMPO, INT";
     case P_MVOL: return "VOLUME";
+    case P_FART: return "STOP";
     default: return (p >= 0 && p < NPARAM) ? PARAMS[p].name : "";
     }
 }

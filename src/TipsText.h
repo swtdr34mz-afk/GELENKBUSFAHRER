@@ -4,14 +4,14 @@
 #include "SwtdHelp.h"
 
 static const swtd::TipText kTips[] = {
+    { "STOP STOP", u8"Pressed: every note a fart. Short, long, squeaky, wet, rumbling - never the same twice. Arp and sequence fart along. Press again: music." },
+    { "STOP", u8"Pressed: every note a fart. Short, long, squeaky, wet, rumbling - never the same twice. Arp and sequence fart along. Press again: music." },
     { "GLIDE MODE", u8"OFF, ON (always) or AUTO (only when you play legato)." },
     { "MODE", u8"OFF, ON (always) or AUTO (only when you play legato)." },
     { "GLIDE SPEED", u8"From a flick to about five seconds." },
     { "SPEED", u8"From a flick to about five seconds." },
     { "GLIDE HALL", u8"A big, slow, shimmering hall. Right-click it: TIME, TONE, SHIMMER." },
     { "HALL", u8"A big, slow, shimmering hall. Right-click it: TIME, TONE, SHIMMER." },
-    { "GLIDE VOICES", u8"MONO, POLY 6 or UNI 6 (all six on one key, fanned out). Arp and sequence play one line." },
-    { "VOICES", u8"MONO, POLY 6 or UNI 6 (all six on one key, fanned out). Arp and sequence play one line." },
     { "MODULATOR WAVEFORM", u8"Triangle, square, random, noise - plus saw and sine. NOISE is raw noise at audio rate: grit on the pitch and filter." },
     { "WAVEFORM", u8"Triangle, square, random, noise - plus saw and sine. NOISE is raw noise at audio rate: grit on the pitch and filter." },
     { "MODULATOR LFO RATE", u8"0.1 to 30 Hz." },

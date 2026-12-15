@@ -40,13 +40,14 @@ enum Param {
     /* LFO */
     P_LRATE, P_LWAVE, P_LSYNC, P_AUDIORATE, P_LDELAY, P_LRETRIG,
     /* playing */
-    P_PORTA, P_GLIDE, P_VOICES, P_DETUNE, P_BENDRANGE, P_BVCF, P_MODLFO,
+    P_PORTA, P_GLIDE, P_BENDRANGE, P_BVCF, P_MODLFO,
     /* arpeggiator, sequencer, clock */
     P_MODE, P_ARPMODE, P_ARPOCT, P_HOLD, P_RATE, P_GATELEN, P_SEQLEN, P_INTCLOCK, P_TEMPO,
     /* master */
     P_MTUNE, P_MVOL,
     /* HALL: the amount (the knob) and its settings (its right-click menu) */
     P_HALL, P_HALLTIME, P_HALLTONE, P_HALLSHIM,
+    P_FART,                                                                 /* the driver's button: every note a fart */
     NPARAM
 };
 

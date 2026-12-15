@@ -761,6 +761,7 @@ class DestSign : public juce::Component, private juce::Timer
 {
 public:
     DestSign() { setInterceptsMouseClicks(false, false); startTimerHz(10); }
+    std::function<bool()> fart;
     static constexpr int ROWS = 7;
     static const juce::uint8 *glyph(juce::juce_wchar c)
     {
@@ -840,7 +841,9 @@ public:
             }
         };
         field(lineBox, columns("101"), 0, true);
-        if (notice < 0)
+        if (fart && fart())
+            field(dest, columns("PUPSEXPRESS"), 0, true);
+        else if (notice < 0)
             field(dest, columns("GELENKBUSFAHRER"), 0, true);
         else
             field(dest, noticeCols, scroll - (int)(dest.getWidth() / pitch), false);
@@ -850,8 +853,10 @@ public:
 private:
     int notice = -1, scroll = 0, ticks = 0;
     std::vector<juce::uint8> noticeCols;
+    bool wasFart = false;
     void timerCallback() override
     {
+        if (fart && fart() != wasFart) { wasFart = !wasFart; repaint(); }
         static const char *const N[] = {"BITTE NICHT MIT DEM FAHRER SPRECHEN", "F\xc3\x84HRT NICHT WEITER", "BITTE HINTEN EINSTEIGEN", "BETRIEBSFAHRT"};
         if (notice < 0) {
             if (++ticks > 180) {                                   /* (about every 18 s a notice) */
@@ -870,6 +875,66 @@ private:
             startTimerHz(10);
         }
     }
+};
+
+/* --------------------------------------------------------------------- the driver's STOP button --- */
+/* a bus's stop-request button: a yellow grab bar's box, the red push button with STOP on it. Pressed in, it glows
+ * and the synth plays nothing but farts */
+class BusStop : public juce::Component, private juce::Timer
+{
+public:
+    std::function<bool()> lit;
+    std::function<void()> onClick;
+    juce::Component *hostOf = nullptr;
+    juce::RangedAudioParameter *param = nullptr;
+    BusStop() { setRepaintsOnMouseActivity(true); startTimerHz(5); }
+    bool shown = false;
+    void timerCallback() override { if (lit && lit() != shown) { shown = !shown; repaint(); } }
+    void paint(juce::Graphics &g) override
+    {
+        using namespace juce;
+        const bool on = lit && lit();
+        auto r = getLocalBounds().toFloat().reduced(2.0f);
+        /* the box: yellow, worn at the edges, a screw each side */
+        ColourGradient yg(Colour(0xffe8b923), r.getX(), r.getY(), Colour(0xffb38512), r.getX(), r.getBottom(), false);
+        g.setGradientFill(yg);
+        g.fillRoundedRectangle(r, 7.0f);
+        g.setColour(Colours::black.withAlpha(0.35f));
+        g.drawRoundedRectangle(r.reduced(0.5f), 7.0f, 1.2f);
+        g.setColour(Colours::white.withAlpha(0.25f));
+        g.drawLine(r.getX() + 8.0f, r.getY() + 2.0f, r.getRight() - 8.0f, r.getY() + 2.0f, 1.0f);
+        for (float sx : {r.getX() + 9.0f, r.getRight() - 9.0f}) {
+            auto s = Rectangle<float>(6.0f, 6.0f).withCentre({sx, r.getCentreY()});
+            g.setColour(Colour(0xff6b6f74)); g.fillEllipse(s);
+            g.setColour(Colours::black.withAlpha(0.5f)); g.drawLine(s.getX() + 1, s.getCentreY(), s.getRight() - 1, s.getCentreY(), 1.0f);
+        }
+        /* the button: red, domed; pressed it sits deeper and glows from inside */
+        auto b = Rectangle<float>(r.getHeight() - 8.0f, r.getHeight() - 8.0f).withCentre(r.getCentre()).withWidth(r.getWidth() - 34.0f).withCentre(r.getCentre());
+        g.setColour(Colours::black.withAlpha(0.45f));
+        g.fillRoundedRectangle(b.expanded(2.0f), b.getHeight() * 0.5f);
+        if (on) b = b.translated(0.0f, 1.0f);
+        const Colour red = on ? Colour(0xffff3b2a) : Colour(0xffc4170e);
+        ColourGradient rg(red.brighter(on ? 0.6f : 0.25f), b.getCentreX(), b.getY() + b.getHeight() * 0.3f, red.darker(0.6f), b.getCentreX(), b.getBottom(), true);
+        g.setGradientFill(rg);
+        g.fillRoundedRectangle(b, b.getHeight() * 0.5f);
+        if (on) {
+            g.setColour(Colour(0xffff6a50).withAlpha(0.35f));
+            g.fillRoundedRectangle(b.reduced(4.0f), b.getHeight() * 0.4f);
+        }
+        g.setColour(Colours::white.withAlpha(isMouseOver() ? 0.32f : 0.22f));
+        g.fillEllipse(b.withHeight(b.getHeight() * 0.35f).reduced(b.getWidth() * 0.18f, 1.0f).translated(0.0f, 2.0f));
+        g.setColour(Colours::white.withAlpha(on ? 1.0f : 0.92f));
+        g.setFont(font(Face::label, 15.0f));
+        g.drawText("STOP", b, Justification::centred);
+    }
+    void mouseDown(const juce::MouseEvent &e) override
+    {
+        if (e.mods.isPopupMenu()) { if (onMenu) onMenu(); return; }
+        if (onClick) onClick();
+        repaint();
+    }
+    std::function<void()> onMenu;
+    swtd::Found tip() const { swtd::Found f; f.param = param; f.label = "STOP"; return f; }
 };
 
 /* ======================================================================== the keyboard drawer === */
@@ -1066,7 +1131,7 @@ public:
         startTimerHz(15);
     }
     static constexpr int W = 760, H = 420;
-    static constexpr int N = 18;
+    static constexpr int N = 17;
     void paint(juce::Graphics &g) override
     {
         using namespace juce;
@@ -1097,7 +1162,6 @@ public:
             {"VCM", String((int)proc.apvts.getRawParameterValue("vcm")->load()) + " %", false, false},
             {"FINISH", {}, true, proc.apvts.getRawParameterValue("finish")->load() > 0.5f},
             {"GATE LENGTH", val(P_GATELEN), false, false},
-            {"UNISON DETUNE", val(P_DETUNE), false, false},
             {"ENV MERGE", {}, true, proc.value(P_ENVMERGE) != 0},
             {"ENV 1 RETRIG", {}, true, proc.value(P_E1RETRIG) != 0},
             {"ENV 2 RETRIG", {}, true, proc.value(P_E2RETRIG) != 0},
@@ -1152,13 +1216,12 @@ public:
             case 8: vcm->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, vcm->getValue() + 0.1f * (float)dir)); break;
             case 9: fin->setValueNotifyingHost(fin->getValue() > 0.5f ? 0.0f : 1.0f); break;
             case 10: proc.setValue(P_GATELEN, proc.value(P_GATELEN) + dir * 10 * big); break;
-            case 11: proc.setValue(P_DETUNE, proc.value(P_DETUNE) + dir * 10 * big); break;
-            case 12: proc.setValue(P_ENVMERGE, proc.value(P_ENVMERGE) ? 0 : 1); break;
-            case 13: proc.setValue(P_E1RETRIG, proc.value(P_E1RETRIG) ? 0 : 1); break;
-            case 14: proc.setValue(P_E2RETRIG, proc.value(P_E2RETRIG) ? 0 : 1); break;
-            case 15: proc.setValue(P_E1VEL, proc.value(P_E1VEL) ? 0 : 1); break;
-            case 16: proc.setValue(P_E2VEL, proc.value(P_E2VEL) ? 0 : 1); break;
-            case 17: proc.setValue(P_LRETRIG, (proc.value(P_LRETRIG) + dir + NLFORETRIG) % NLFORETRIG); break;
+            case 11: proc.setValue(P_ENVMERGE, proc.value(P_ENVMERGE) ? 0 : 1); break;
+            case 12: proc.setValue(P_E1RETRIG, proc.value(P_E1RETRIG) ? 0 : 1); break;
+            case 13: proc.setValue(P_E2RETRIG, proc.value(P_E2RETRIG) ? 0 : 1); break;
+            case 14: proc.setValue(P_E1VEL, proc.value(P_E1VEL) ? 0 : 1); break;
+            case 15: proc.setValue(P_E2VEL, proc.value(P_E2VEL) ? 0 : 1); break;
+            case 16: proc.setValue(P_LRETRIG, (proc.value(P_LRETRIG) + dir + NLFORETRIG) % NLFORETRIG); break;
             default: break;
             }
             repaint();
@@ -1387,12 +1450,6 @@ void Panel::build()
             touch(p);
         },
         [this] { return proc.value(P_AUDIORATE) || proc.value(P_LSYNC) ? 1.0f : 0.0f; })->tipLabel = "AUDIO RATE (SHIFT: CLOCK SYNC)";
-    /* VOICES: MONO, POLY 6, UNISON 6 (the key shows which) */
-    auto *vk = key(juce::Rectangle<float>(84, 28).withCentre({100, 340}), "MONO", Key::NONE,
-        [this](bool down) { if (down) { proc.setValue(P_VOICES, (proc.value(P_VOICES) + 1) % NVOICEMODE); touch(P_VOICES); } },
-        [this] { return proc.value(P_VOICES) != VO_MONO ? 1.0f : 0.0f; });
-    vk->tipLabel = "VOICES";
-    vk->label = [this] { const int v = proc.value(P_VOICES); return juce::String(v == VO_MONO ? "MONO" : v == VO_POLY ? "POLY 6" : "UNI 6"); };
     led(258, 128, [this] { return proc.lfoLed[0].load(); });
     knob(P_RANGE, 482, 214, 52, A_RANGE);
 
@@ -1451,7 +1508,16 @@ void Panel::build()
     });
 
     /* the name: a bus's destination sign */
-    add<DestSign>()->setBounds(30, 18, 560, 44);
+    auto *sign = add<DestSign>();
+    sign->setBounds(30, 18, 560, 44);
+    sign->fart = [this] { return proc.value(P_FART) != 0; };
+    /* the driver's STOP button beside it */
+    auto *stop = add<BusStop>();
+    stop->setBounds(604, 18, 112, 44);
+    stop->param = proc.param(P_FART);
+    stop->lit = [this] { return proc.value(P_FART) != 0; };
+    stop->onClick = [this] { proc.setValue(P_FART, proc.value(P_FART) ? 0 : 1); touch(P_FART); };
+    stop->onMenu = [this, stop] { swtd::MidiLearn::showMenuFor(*stop, proc.param(P_FART)); };
     /* the top band: KEYS, SAVE, EDIT, PHONE (the ? beside it) */
     auto band = [&](const char *t, float x, float w, std::function<void()> f) {
         auto *b = add<BandKey>(t, std::move(f));
@@ -1754,6 +1820,7 @@ GelenkbusfahrerEditor::GelenkbusfahrerEditor(GelenkbusfahrerProcessor &p) : Audi
         if (auto *k = dynamic_cast<StepKey *>(&c)) return k->tip();
         if (auto *k = dynamic_cast<Oled *>(&c)) return k->tip();
         if (auto *k = dynamic_cast<BandKey *>(&c)) return k->tip();
+        if (auto *k = dynamic_cast<BusStop *>(&c)) return k->tip();
         if (auto *k = dynamic_cast<KeyBed *>(&c)) return k->tip();
         return {};
     });

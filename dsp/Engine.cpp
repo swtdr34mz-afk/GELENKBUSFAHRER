@@ -1,3 +1,4 @@
+#include <atomic>
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (GELENKBUSFAHRER) */
 #include "Engine.h"
@@ -122,12 +123,71 @@ struct Env {
     }
 };
 
+/* the driver's button: a fart instead of the voice. Lips buzzing (a pulse train whose period wobbles), a cavity
+ * (a resonant band pass), some wet noise, a pitch that falls or squeaks, flaps (the air stutters). Every note picks
+ * one of five kinds at random and its own numbers, so no two are the same */
+struct Fart {
+    int kind = 0;
+    float t = 0.0f, dur = 0.0f, f0 = 80.0f, fall = 0.3f, ph = 0.0f, jit = 1.0f, duty = 0.25f, lip = 0.0f;
+    float wet = 0.2f, cav = 350.0f, q = 2.0f, s1 = 0.0f, s2 = 0.0f, wob = 0.0f, wobPh = 0.0f;
+    float flapHz = 0.0f, flapN = 0.0f, flapT = 1.0f, flap = 1.0f, lvl = 0.0f, rel = 1.0f, nz = 0.0f;
+    bool on = false;
+    static float r01(uint32_t &s) { s = s * 1664525u + 1013904223u; return (float)(s >> 8) * (1.0f / 16777216.0f); }
+    void start(int note, uint32_t &s)
+    {
+        static std::atomic<uint32_t> calls{0};                         /* (a new one every time, in every instance) */
+        s ^= (++calls) * 0x9E3779B9u + (uint32_t)note * 7919u;
+        r01(s);
+        kind = (int)(r01(s) * 5.0f) % 5;
+        const float k = std::pow(2.0f, (float)(note - 60) / 24.0f);    /* (the keys move it, half as much as a note) */
+        auto rr = [&](float a, float b) { return a + (b - a) * r01(s); };
+        switch (kind) {
+        case 0: dur = rr(0.18f, 0.40f); f0 = rr(75, 115); fall = rr(0.2f, 0.5f); duty = 0.25f; wet = 0.15f; cav = rr(300, 450); q = 2.5f; flapHz = 0; wob = 0.02f; break;   /* the toot */
+        case 1: dur = rr(0.8f, 1.6f); f0 = rr(190, 330); fall = rr(-0.25f, 0.1f); duty = 0.12f; wet = 0.04f; cav = rr(800, 1200); q = 5.0f; flapHz = 0; wob = 0.07f; break; /* the squeaker */
+        case 2: dur = rr(0.5f, 1.0f); f0 = rr(50, 80); fall = rr(0.1f, 0.4f); duty = 0.35f; wet = 0.55f; cav = rr(260, 380); q = 1.6f; flapHz = rr(11, 22); wob = 0.04f; break; /* the wet one */
+        case 3: dur = rr(1.0f, 2.2f); f0 = rr(34, 52); fall = rr(0.0f, 0.25f); duty = 0.4f; wet = 0.3f; cav = rr(180, 260); q = 1.8f; flapHz = rr(4, 7); wob = 0.03f; break;   /* the rumble */
+        default: dur = rr(0.35f, 0.7f); f0 = rr(90, 150); fall = rr(-0.1f, 0.3f); duty = 0.2f; wet = 0.1f; cav = rr(400, 650); q = 3.0f; flapHz = rr(25, 40); wob = 0.05f; break; /* the machine gun */
+        }
+        f0 *= k;
+        t = 0.0f; ph = 0.0f; jit = 1.0f; flapN = 0.0f; flap = 1.0f; flapT = 1.0f; rel = 1.0f; s1 = s2 = 0.0f; lip = 0.0f;
+        on = true;
+    }
+    inline float tick(bool gate, float sr, uint32_t &s)
+    {
+        if (!on) return 0.0f;
+        const float x = t / dur;
+        t += 1.0f / sr;
+        if (!gate) rel -= 1.0f / (0.05f * sr);                           /* (let go: gone in 50 ms) */
+        if (x >= 1.0f || rel <= 0.0f) { on = false; return 0.0f; }
+        wobPh += 5.5f / sr; if (wobPh >= 1.0f) wobPh -= 1.0f;
+        const float f = f0 * (1.0f + fall * (1.0f - x) - 0.5f * fall) * (1.0f + wob * std::sin(6.2831853f * wobPh)) * jit;
+        ph += f / sr;
+        if (ph >= 1.0f) { ph -= 1.0f; jit = 1.0f + 0.22f * (r01(s) - 0.5f); }   /* (the lips never twice the same) */
+        lip += ((ph < duty ? 1.0f : -duty / (1.0f - duty)) - lip) * 0.35f;
+        nz += ((r01(s) * 2.0f - 1.0f) - nz) * 0.5f;
+        float in = lip * (1.0f - wet) + nz * wet * (0.4f + 0.6f * std::fabs(lip));
+        if (flapHz > 0.0f) {                                             /* (the air stutters) */
+            flapN += flapHz / sr;
+            if (flapN >= 1.0f) { flapN -= 1.0f; flapT = r01(s) < 0.3f ? 0.05f : 0.5f + 0.5f * r01(s); }
+            flap += (flapT - flap) * 0.004f;
+            in *= flap;
+        }
+        const float g = std::tan(3.14159265f * std::min(cav * (1.0f + 0.3f * (1.0f - x)), sr * 0.4f) / sr), kq = 1.0f / q;
+        const float hp = (in - (kq + g) * s1 - s2) / (1.0f + g * (kq + g)), bp = g * hp + s1, lp = g * bp + s2;
+        s1 = g * hp + bp; s2 = g * bp + lp;
+        const float env = std::min(1.0f, t * 200.0f) * (x > 0.7f ? (1.0f - x) / 0.3f : 1.0f) * std::max(0.0f, rel);
+        lvl = env;
+        return std::tanh((lp * 0.9f + bp * 0.8f) * 1.6f) * env * 0.7f;
+    }
+};
+
 struct Voice {
     bool gate = false, glideNow = false;
     int note = 60;
     float vel = 1.0f, pitch = 60.0f, genv = 0.0f, ldel = 1.0f;
     uint32_t age = 0;
     Env e1, e2;
+    Fart fart;
     Core vco;
     Ladder lp;
     HalfBand hb;
@@ -135,7 +195,7 @@ struct Voice {
     float drift = 0.0f, driftT = 0.0f;
     int driftN = 0;
     uint32_t rng = 0x9E3779B9u;
-    bool sounding() const { return gate || e1.stage != 0 || e2.stage != 0 || genv > 1e-5f; }
+    bool sounding() const { return gate || e1.stage != 0 || e2.stage != 0 || genv > 1e-5f || fart.on; }
 };
 } // namespace
 
@@ -198,7 +258,7 @@ void Engine::setVcm(float amount) { swtd_vcm_make(d->vcm, NVOICE, 1, swtd_vcm_se
 
 void Engine::setProgram(const Program &p)
 {
-    const bool reset = p.p[P_MODE] != prog.p[P_MODE] || p.p[P_VOICES] != prog.p[P_VOICES];
+    const bool reset = p.p[P_MODE] != prog.p[P_MODE];
     prog = p;
     if (reset) allOff();
 }
@@ -207,7 +267,7 @@ void Engine::setParam(int p, int v)
 {
     if (p < 0 || p >= NPARAM || prog.p[p] == v) return;
     prog.p[p] = (int16_t)v;
-    if (p == P_MODE || p == P_VOICES) allOff();
+    if (p == P_MODE) allOff();
     if (p == P_HOLD && v == 0 && d->nHeld == 0) d->nArp = 0;
 }
 
@@ -232,7 +292,7 @@ int Engine::takeStepChange(int &value)
 
 /* ============================================================== the voices: start, stop === */
 /* (the arpeggio and the sequence play one line: in POLY they use the first voice) */
-static int voiceMode(const Program &P) { return P.p[P_MODE] != MD_OFF && P.p[P_VOICES] == VO_POLY ? (int)VO_MONO : (int)P.p[P_VOICES]; }
+static int voiceMode(const Program &) { return VO_MONO; }   /* (a mono synth, as the original) */
 
 /* the LFO's retrigger: ON every new key, OFF only the first after all were up, FREE never */
 static void lfoKey(Engine::Impl &D, const Program &P, bool first)
@@ -251,6 +311,7 @@ static void startVoice(Engine::Impl &D, const Program &P, Voice &h, int note, fl
     h.age = ++D.clock;
     if (!legato || P.p[P_E1RETRIG]) h.e1.gateOn();
     if (!legato || P.p[P_E2RETRIG]) h.e2.gateOn();
+    if (P.p[P_FART] && (!legato || !h.fart.on)) h.fart.start(note, h.rng);
     if (!legato) {
         h.gate = true;
         if (P.p[P_LDELAY] > 0) h.ldel = 0.0f;
@@ -531,6 +592,7 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
     const float gateLen = 0.05f + 0.95f * knob(P, P_GATELEN);
     const int seqLen = std::clamp((int)P.p[P_SEQLEN], 1, NSTEP);
     const int vmode = P.p[P_VMODE], vmodeV = voiceMode(P);
+    const bool fartOn = P.p[P_FART] != 0;
     const int nv = vmodeV == VO_MONO ? 1 : NVOICE;
 
     D.clockPh += (float)(bpm / 60.0 * (double)n / (double)sr);
@@ -599,7 +661,7 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
 
         /* ---- the control rate */
         const bool merge = P.p[P_ENVMERGE] != 0;
-        const float spread = vmodeV == VO_UNISON ? knob(P, P_DETUNE) : 0.0f;
+        const float spread = vmodeV == VO_UNISON ? 0.0f : 0.0f;
         for (int i = 0; i < nv; i++) {
             Voice &h = D.v[i];
             const auto &cd = D.vcm[i];
@@ -691,6 +753,15 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
                 const float amp = vmode == VM_DRONE ? 0.8f : vmode == VM_GATE ? h.genv * vel2 : env2 * vel2;
                 if (--h.driftN <= 0) { h.driftN = (int)(sr * (1.5f + 2.5f * (0.5f + 0.5f * rndF(h.rng)))); h.driftT = rndF(h.rng) * 2.5f; }
                 h.drift += (h.driftT - h.drift) * (1.0f / (1.2f * sr));
+                if (fartOn) {                                                     /* (the driver's button) */
+                    const float y = h.fart.tick(h.gate, sr, h.rng) * (0.4f + 0.6f * h.vel);
+                    float yd = y - h.dcX + 0.9995f * h.dcY;
+                    h.dcX = y;
+                    h.dcY = flushDn(yd);
+                    sumL += yd * h.panL;
+                    sumR += yd * h.panR;
+                    continue;
+                }
                 if (amp <= 1e-6f && !h.gate && h.e1.stage == 0) {
                     h.hb.down(0.0f, 0.0f);
                     continue;

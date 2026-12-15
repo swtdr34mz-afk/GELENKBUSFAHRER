@@ -183,7 +183,7 @@ int main()
             p.p[P_RES] = t % 3 == 0 ? 1000 : p.p[P_RES];
             p.p[P_DRIVE] = t % 4 == 0 ? 1000 : p.p[P_DRIVE];
             p.p[P_VMODE] = t % 5 == 0 ? VM_DRONE : p.p[P_VMODE];
-            p.p[P_VOICES] = (int16_t)(t % 3);
+            p.p[P_FART] = (int16_t)(t % 7 == 0);
             if (t % 6 == 0) { p.p[P_HALL] = 1000; p.p[P_HALLTIME] = 1000; p.p[P_HALLSHIM] = 1000; }
             Engine e;
             e.prepare(SR);
@@ -334,6 +334,25 @@ int main()
         float a = rms(r.L, 1000, 5000), b = rms(r.L, 7500, 11500);
         CHECK(a > b * 1.5f, "a step's velocity does nothing (%.3f vs %.3f)", a, b);
     }
+    /* 14. the driver's button: every note a fart, each one different, gone by itself even when held */
+    {
+        Program p = open();
+        p.p[P_FART] = 1;
+        float last = -1.0f; int differ = 0;
+        for (int k = 0; k < 6; k++) {
+            Engine e;
+            fresh(e, p);
+            e.noteOn(1, 48, 1.0f);
+            Run r = play(e, (int)(SR * 3.0f));
+            const float a = rms(r.L, 0, (size_t)(SR * 0.15f));
+            CHECK(a > 0.01f, "the fart is silent");
+            CHECK(rms(r.L, (size_t)(SR * 2.6f), (size_t)(SR * 2.9f)) < 1e-4f, "the fart doesn't end");
+            CHECK(r.peak <= 0.708f && r.finite, "the fart is too loud");
+            if (last >= 0.0f && std::fabs(a - last) > 0.002f) differ++;
+            last = a;
+        }
+        CHECK(differ >= 3, "the farts all sound the same");
+    }
     /* 13. the envelopes are snappy: ENV 2 with decay and sustain at zero is gone within 20 ms (a 303-tight pluck) */
     {
         Engine e;
@@ -346,29 +365,18 @@ int main()
         for (size_t i = 0; i < (size_t)(SR * 0.004f); i++) pk0 = std::max(pk0, std::fabs(r.L[i]));
         CHECK(pk0 > 0.05f && rms(r.L, (size_t)(SR * 0.02f), (size_t)(SR * 0.03f)) < pk0 * 0.08f, "the shortest decay is not snappy");
     }
-    /* 10. POLY 6: a chord of three sounds three pitches; a seventh key steals, never hangs; UNISON is louder and wider */
+    /* 10. mono: a chord plays one note (the last), as the original */
     {
         Engine e;
         Program p = open();
-        p.p[P_VOICES] = VO_POLY;
-        p.p[P_R2] = 0;
         fresh(e, p);
         for (int k : {48, 55, 64}) e.noteOn(1, k, 1.0f);
-        Run r = play(e, (int)SR);
-        CHECK(r.finite && rms(r.L, 20000, 40000) > 0.02f, "a POLY chord is silent");
-        for (int k : {50, 52, 57, 59, 62, 65, 67}) e.noteOn(1, k, 1.0f);
-        play(e, (int)(SR * 0.2f));
-        for (int k : {48, 55, 64, 50, 52, 57, 59, 62, 65, 67}) e.noteOff(1, k);
-        play(e, (int)(SR * 0.5f));
+        Run r = play(e, (int)(SR * 0.5f));
+        CHECK(r.finite && rms(r.L, 10000, 20000) > 0.02f, "a chord is silent");
+        for (int k : {48, 55, 64}) e.noteOff(1, k);
+        play(e, (int)SR);
         r = play(e, (int)(SR * 0.5f));
-        CHECK(r.peak < 1e-3f, "a POLY voice hangs after all keys are up (%.4f)", r.peak);
-        p.p[P_VOICES] = VO_UNISON;
-        fresh(e, p);
-        e.noteOn(1, 48, 1.0f);
-        r = play(e, (int)SR);
-        float side = 0.0f;
-        for (size_t i = 20000; i < 40000; i++) side += std::fabs(r.L[i] - r.R[i]);
-        CHECK(side > 1.0f, "UNISON has no width");
+        CHECK(r.peak < 1e-3f, "a note hangs after all keys are up");
     }
     /* 11. the sub is locked to the core: one octave down exactly, no beating over ten seconds */
     {
