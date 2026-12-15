@@ -253,6 +253,7 @@ struct Engine::Impl {
     uint32_t clock = 0;
     /* the keys: held (in the order played), under the sustain pedal */
     int held[16] = {}, nHeld = 0;
+    int latch[16] = {}, nLatch = 0;                                      /* (the arp's chord under HOLD: stays after the keys are up) */
     bool susp[128] = {};
     bool sus = false;
     /* MIDI controllers */
@@ -309,12 +310,16 @@ void Engine::setProgram(const Program &p)
     if (reset) allOff();
 }
 
+static void rebuildArp(Engine::Impl &D, const Program &P);
 void Engine::setParam(int p, int v)
 {
     if (p < 0 || p >= NPARAM || prog.p[p] == v) return;
     prog.p[p] = (int16_t)v;
     if (p == P_MODE) allOff();
-    if (p == P_HOLD && v == 0 && d->nHeld == 0) d->nArp = 0;
+    if (p == P_HOLD) {                                                   /* (on: the keys held now are the chord) */
+        if (v) { std::memcpy(d->latch, d->held, sizeof(int) * (size_t)d->nHeld); d->nLatch = d->nHeld; }
+        rebuildArp(*d, prog);
+    }
 }
 
 void Engine::setStep(int i, int v)
@@ -429,12 +434,12 @@ static bool clockActive(const Engine::Impl &D, const Program &P)
 
 static void rebuildArp(Engine::Impl &D, const Program &P)
 {
-    if (D.nHeld == 0) {
-        if (!P.p[P_HOLD]) D.nArp = 0;
-        return;
-    }
-    int base[16], n = D.nHeld;
-    std::memcpy(base, D.held, sizeof(int) * (size_t)n);
+    const bool hold = P.p[P_HOLD] != 0;
+    const int *src = hold ? D.latch : D.held;
+    int n = hold ? D.nLatch : D.nHeld;
+    if (n == 0) { D.nArp = 0; return; }
+    int base[16];
+    std::memcpy(base, src, sizeof(int) * (size_t)n);
     std::sort(base, base + n);
     const int oct = std::clamp((int)P.p[P_ARPOCT], 1, 3);
     int m = 0;
@@ -492,7 +497,12 @@ void Engine::noteOn(int, int note, float vel)
         return;
     }
     if (mode == MD_ARP) {
-        if (first && prog.p[P_HOLD]) D.nArp = 0;
+        if (prog.p[P_HOLD]) {
+            if (first) D.nLatch = 0;                                      /* (a new chord replaces the old one) */
+            bool in = false;
+            for (int i = 0; i < D.nLatch; i++) in |= D.latch[i] == note;
+            if (!in && D.nLatch < 16) D.latch[D.nLatch++] = note;
+        }
         rebuildArp(D, prog);
         return;
     }
@@ -521,7 +531,7 @@ void Engine::noteOff(int, int note)
         if (D.nHeld == 0) lineOff(D);
         return;
     }
-    if (mode == MD_ARP) { rebuildArp(D, prog); return; }
+    if (mode == MD_ARP) { if (!prog.p[P_HOLD]) rebuildArp(D, prog); return; }   /* (under HOLD the chord stays whole) */
     if (mode == MD_SEQ) {
         if (D.nHeld > 0) D.transpose = D.held[D.nHeld - 1] - 60;
         return;
@@ -532,6 +542,7 @@ void Engine::noteOff(int, int note)
     else lineOff(D);
 }
 
+int Engine::lineNote() const { return d->playing; }
 void Engine::bend(int, float v) { d->bend = v; }
 void Engine::modWheel(int, float v) { d->mod = v; }
 void Engine::pressure(int, float v) { d->at = v; }
