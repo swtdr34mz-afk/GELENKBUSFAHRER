@@ -482,7 +482,7 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
     clockShow = (P.p[P_MODE] != MD_OFF || P.p[P_LSYNC]) && D.clockPh < 0.2f;
 
     keysShow = D.nHeld;
-    const bool active = h.gate || h.e1.stage != 0 || h.e2.stage != 0 || h.genv > 1e-5f || clockActive(D, P);
+    const bool active = h.gate || h.e1.stage != 0 || h.e2.stage != 0 || h.genv > 1e-5f || clockActive(D, P) || P.p[P_VMODE] == VM_DRONE;
     if (!active && D.quiet > (int)sr) {
         std::fill(L, L + n, 0.0f);
         std::fill(R, R + n, 0.0f);
@@ -605,7 +605,7 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
             if (h.genv < 1e-6f) h.genv = 0.0f;
             const int vmode = P.p[P_VMODE];
             const float velK = 0.75f + 0.25f * h.vel;
-            const float amp = (vmode == VM_GATE ? h.genv : vmode == VM_ENV2 ? env2 : env1) * velK;
+            const float amp = vmode == VM_DRONE ? 0.8f : (vmode == VM_GATE ? h.genv : vmode == VM_ENV2 ? env2 : env1) * velK;
             /* -- the smoothed controls */
             h.volSm += (1.0f - h.volSm) * sk;
             h.kr1 += (knob(P, P_RES) - h.kr1) * sk2;
@@ -623,7 +623,7 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
             if (--h.driftN <= 0) { h.driftN = (int)(sr * (1.5f + 2.5f * (0.5f + 0.5f * rndF(h.rng)))); h.driftT = rndF(h.rng) * 2.5f; }
             h.drift += (h.driftT - h.drift) * (1.0f / (1.2f * sr));
 
-            if (amp <= 1e-6f && !h.gate && h.e1.stage == 0) {
+            if (amp <= 1e-6f && !h.gate && h.e1.stage == 0 && vmode != VM_DRONE) {
                 if (chOut && chOut[0]) chOut[0][si] = 0.0f;
                 L[si] = R[si] = 0.0f;
                 h.hb.down(0.0f, 0.0f);

@@ -76,7 +76,7 @@ juce_add_binary_data(GelenkbusfahrerData SOURCES
 target_sources(Gelenkbusfahrer PRIVATE
     swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp
     src/PluginEditor.cpp
-    src/ui/Look.cpp src/ui/Render.cpp
+    src/ui/Look.cpp src/ui/Render.cpp src/ui/Art.cpp
     dsp/Engine.cpp
     dsp/Params.cpp
     dsp/Presets.cpp
@@ -113,7 +113,7 @@ clap_juce_extensions_plugin(TARGET Gelenkbusfahrer
 option(GELENKBUSFAHRER_SNAPSHOT "build GelenkbusfahrerShot, the editor's picture" OFF)
 if(GELENKBUSFAHRER_SNAPSHOT)
     juce_add_console_app(GelenkbusfahrerShot PRODUCT_NAME "GelenkbusfahrerShot")
-    target_sources(GelenkbusfahrerShot PRIVATE tools/snapshot.cpp swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp src/PluginEditor.cpp src/ui/Look.cpp src/ui/Render.cpp
+    target_sources(GelenkbusfahrerShot PRIVATE tools/snapshot.cpp swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp src/PluginEditor.cpp src/ui/Look.cpp src/ui/Render.cpp src/ui/Art.cpp
         dsp/Engine.cpp dsp/Params.cpp dsp/Presets.cpp)
     target_include_directories(GelenkbusfahrerShot PRIVATE dsp src swtd-remote)
     target_compile_definitions(GelenkbusfahrerShot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1

@@ -110,6 +110,11 @@ void setTheme(int t)
         col::accent = Colour(0xffe8902e); col::accentDeep = Colour(0xffd0700f); col::accentOff = Colour(0xff2c1c0c);
         col::plateTop = Colour(0xff1b1b1e); col::plateBottom = Colour(0xff121214); col::amber = Colour(0xffffa83c);
         col::capTop = Colour(0xffefe8d8); col::capBottom = Colour(0xffcfc6b2); col::skirt = Colour(0xff151618);
+    } else if (t == 9) { /* GELENKBUSFAHRER: a charcoal fader synth, white print, one green light; the switches' stripes orange */
+        col::chassis = Colour(0xff2a2c2f); col::legend = Colour(0xffe8eaea); col::line = Colour(0xff6d7276); col::ink = Colour(0xff0d0e0f);
+        col::accent = Colour(0xff3cf26e); col::accentDeep = Colour(0xff0f9e3a); col::accentOff = Colour(0xff0d2414);
+        col::plateTop = Colour(0xff222427); col::plateBottom = Colour(0xff1a1b1d); col::amber = Colour(0xffff8a1c);
+        col::capTop = Colour(0xff2c2e31); col::capBottom = Colour(0xff151618); col::skirt = Colour(0xff0e0f10);
     } else if (t == 8) { /* GELENKBUSFAHRER: an anthracite powder coat (a bus's dashboard), warm off-white print, one signal-red light */
         col::chassis = Colour(0xff25292d); col::legend = Colour(0xffd9d4c8); col::line = Colour(0xff8f969b); col::ink = Colour(0xff101214);
         col::accent = Colour(0xffff4d36); col::accentDeep = Colour(0xffc4210f); col::accentOff = Colour(0xff2c0f0b);

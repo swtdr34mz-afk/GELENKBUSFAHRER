@@ -18,7 +18,7 @@ constexpr int8_t ST_REST = -1, ST_TIE = -2;
 enum Range { RG_16, RG_8, RG_4, RG_2, NRANGE };
 enum PwmSrc { PS_LFO, PS_MAN, PS_ENV, NPWMSRC };
 enum SubType { SB_1OCT, SB_2OCT, SB_2PUL, NSUB };
-enum VcaMode { VM_ENV1, VM_ENV2, VM_GATE, NVCAMODE };
+enum VcaMode { VM_ENV1, VM_ENV2, VM_GATE, VM_DRONE, NVCAMODE };   /* (DRONE: the VCA open, the voice sounds on its own) */
 enum EnvTrig { ET_GATETRIG, ET_GATE, ET_LFO, NENVTRIG };
 enum LfoWave { LW_TRI, LW_SQUARE, LW_SAW, LW_SINE, LW_SH, LW_NOISE, NLFOWAVE };
 enum Porta { PO_OFF, PO_AUTO, PO_ON, NPORTA };

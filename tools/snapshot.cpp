@@ -44,7 +44,7 @@ int main(int argc, char **argv)
     welcome::seen("GELENKBUSFAHRER");   /* (the picture: the panel, not the welcome card) */
     if (auto *v = std::getenv("GELENKBUSFAHRER_VIEW")) proc.uiView = std::atoi(v);
     std::unique_ptr<juce::AudioProcessorEditor> ed(proc.createEditor());
-    ed->setSize(GelenkbusfahrerPanel::W, GelenkbusfahrerPanel::H);
+    ed->setSize(GelenkbusfahrerPanel::W, proc.uiView.load() ? GelenkbusfahrerPanel::HK : GelenkbusfahrerPanel::H);
     for (auto *c : ed->getChildren())             /* (the live parts: their state, as the timer would) */
         for (auto *k : c->getChildren())
             if (auto *lv = dynamic_cast<GelenkbusfahrerPanel::Live *>(k))

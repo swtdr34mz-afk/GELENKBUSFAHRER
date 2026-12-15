@@ -181,6 +181,7 @@ int main()
             }
             p.p[P_RES] = t % 3 == 0 ? 1000 : p.p[P_RES];
             p.p[P_DRIVE] = t % 4 == 0 ? 1000 : p.p[P_DRIVE];
+            p.p[P_VMODE] = t % 5 == 0 ? VM_DRONE : p.p[P_VMODE];
             Engine e;
             e.prepare(SR);
             e.setProgram(p);
