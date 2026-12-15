@@ -1436,15 +1436,33 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         }
     {   /* (a little fine dust, specks only - no hairs, nothing on the parts) */
         juce::Random rnd(0x2d17);
-        for (int i = 0; i < 260; i++) {
+        for (int i = 0; i < 700; i++) {
             Point<float> q(body.getX() + rnd.nextFloat() * body.getWidth(), body.getY() + rnd.nextFloat() * body.getHeight());
             bool clear = true;
             for (auto &k : keepOut) if (k.expanded(2.0f).contains(q)) { clear = false; break; }
             for (auto &k : knobs) if (k.expanded(6.0f).contains(q)) { clear = false; break; }
             if (!clear) continue;
-            float s = 0.5f + rnd.nextFloat() * 0.9f;
-            g.setColour(Colour(0xffc8c6c0).withAlpha(0.05f + 0.07f * rnd.nextFloat()));
+            float s = 0.5f + rnd.nextFloat() * (rnd.nextFloat() < 0.1f ? 1.8f : 1.0f);
+            g.setColour(Colour(0xffc8c6c0).withAlpha(0.06f + 0.10f * rnd.nextFloat()));
             g.fillEllipse(q.x, q.y, s, s);
+        }
+        /* a handful of fine hairs: thin, short, curled, faint - only where nothing is */
+        for (int i = 0, n = 0; i < 400 && n < 14; i++) {
+            Point<float> q(body.getX() + 20 + rnd.nextFloat() * (body.getWidth() - 40), body.getY() + 20 + rnd.nextFloat() * (body.getHeight() - 40));
+            float len = 6.0f + rnd.nextFloat() * 14.0f, a0 = rnd.nextFloat() * 6.283f, bend = (rnd.nextFloat() - 0.5f) * 1.6f;
+            Path h;
+            h.startNewSubPath(q);
+            Point<float> c1(q.x + std::cos(a0) * len * 0.5f + std::cos(a0 + 1.57f) * bend * len * 0.3f, q.y + std::sin(a0) * len * 0.5f + std::sin(a0 + 1.57f) * bend * len * 0.3f);
+            Point<float> e(q.x + std::cos(a0 + bend * 0.4f) * len, q.y + std::sin(a0 + bend * 0.4f) * len);
+            h.quadraticTo(c1, e);
+            auto hb = h.getBounds().expanded(4.0f);
+            bool clear = true;
+            for (auto &k : keepOut) if (k.intersects(hb)) { clear = false; break; }
+            for (auto &k : knobs) if (k.expanded(6.0f).intersects(hb)) { clear = false; break; }
+            if (!clear) continue;
+            n++;
+            g.setColour(Colour(0xffbdbab2).withAlpha(0.10f + 0.08f * rnd.nextFloat()));
+            g.strokePath(h, PathStrokeType(0.5f + 0.3f * rnd.nextFloat()));
         }
     }
 }
