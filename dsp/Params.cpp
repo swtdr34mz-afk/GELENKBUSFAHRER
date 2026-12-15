@@ -8,53 +8,63 @@ namespace gb
 {
 static const char *const ONOFF[] = {"Off", "On"};
 const char *const RANGE_NAME[NRANGE] = {"16'", "8'", "4'", "2'"};
-static const char *const PWMSRC_NAME[NPWMSRC] = {"LFO", "Manual", "Env"};
+static const char *const PWMSRC_NAME[NPWMSRC] = {"LFO", "Manual", "Env 1"};
 static const char *const SUB_NAME[NSUB] = {"1 Oct Down", "2 Oct Down", "2 Oct Pulse"};
-static const char *const VMODE_NAME[NVCAMODE] = {"Env 1", "Env 2", "Gate", "Drone"};
-static const char *const ETRIG_NAME[NENVTRIG] = {"Gate + Trig", "Gate", "LFO"};
-const char *const LWAVE_NAME[NLFOWAVE] = {"Triangle", "Square", "Saw", "Sine", "Random", "Noise"};
-static const char *const PORTA_NAME[NPORTA] = {"Off", "Auto", "On"};
+static const char *const VMODE_NAME[NVCAMODE] = {"Env 2", "Gate", "Cycle", "Drone"};
+const char *const LWAVE_NAME[NLFOWAVE] = {"Triangle", "Square", "Random", "Noise", "Saw", "Sine"};
+static const char *const LRETRIG_NAME[NLFORETRIG] = {"On", "Off", "Free"};
+static const char *const PORTA_NAME[NPORTA] = {"Off", "On", "Auto"};
+const char *const VOICES_NAME[NVOICEMODE] = {"Mono", "Poly 6", "Unison 6"};
 const char *const MODE_NAME[NMODE] = {"Off", "Arp", "Seq"};
-const char *const ARPMODE_NAME[NARPMODE] = {"Up", "Down", "Up/Down", "Random", "Order"};
+const char *const ARPMODE_NAME[NARPMODE] = {"Down", "Down & Up", "Up & Down", "Up", "Random"};
 const char *const RATE_NAME[NRATE] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
 
 #define KN(id, nm, def) {id, nm, 0, 1000, def, K_KNOB, nullptr}
-#define BI(id, nm, def) {id, nm, -500, 500, def, K_BIPOLAR, nullptr}
 #define CH(id, nm, n, def, list) {id, nm, 0, (n) - 1, def, K_CHOICE, list}
 #define OO(id, nm, def) {id, nm, 0, 1, def, K_ONOFF, ONOFF}
 
 const ParamDef PARAMS[NPARAM] = {
     CH("range", "VCO Range", NRANGE, RG_8, RANGE_NAME),
-    KN("vmod", "VCO Mod", 0),
-    BI("venv", "VCO Env", 0),
-    KN("pwm", "Pulse Width", 0),
+    KN("vmod", "Pitch Mod LFO", 0),
+    KN("venv", "Pitch Mod Env 1", 0),
+    KN("pwm", "PWM Mod", 0),
     CH("pwmsrc", "PWM Source", NPWMSRC, PS_MAN, PWMSRC_NAME),
+    KN("sub", "Sub Level", 0),
+    CH("subtype", "Sub Range", NSUB, SB_1OCT, SUB_NAME),
     KN("pulse", "Pulse Level", 0),
     KN("saw", "Saw Level", 800),
-    KN("sub", "Sub Level", 0),
-    CH("subtype", "Sub Type", NSUB, SB_1OCT, SUB_NAME),
+    KN("tri", "Triangle Level", 0),
     KN("noise", "Noise Level", 0),
+    KN("drive", "Drive", 150),
     KN("cut", "Cutoff", 620),
     KN("res", "Resonance", 150),
-    KN("fenv", "VCF Env", 300),
-    KN("fmod", "VCF Mod", 0),
+    KN("fenv", "VCF Env 1", 300),
+    KN("fmod", "VCF LFO", 0),
     KN("track", "Key Follow", 500),
-    CH("vmode", "VCA Mode", NVCAMODE, VM_ENV1, VMODE_NAME),
     KN("a1", "Env 1 Attack", 0),
     KN("d1", "Env 1 Decay", 400),
     KN("s1", "Env 1 Sustain", 650),
     KN("r1", "Env 1 Release", 250),
-    CH("etrig", "Env Trigger", NENVTRIG, ET_GATETRIG, ETRIG_NAME),
     KN("a2", "Env 2 Attack", 0),
     KN("d2", "Env 2 Decay", 400),
     KN("s2", "Env 2 Sustain", 800),
     KN("r2", "Env 2 Release", 250),
+    OO("envmerge", "Env Merge", 0),
+    OO("e1retrig", "Env 1 Retrig", 1),
+    OO("e2retrig", "Env 2 Retrig", 1),
+    OO("e1vel", "Env 1 Velocity", 0),
+    OO("e2vel", "Env 2 Velocity", 1),
+    CH("vmode", "VCA Mode", NVCAMODE, VM_ENV2, VMODE_NAME),
     KN("lrate", "LFO Rate", 450),
     CH("lwave", "LFO Wave", NLFOWAVE, LW_TRI, LWAVE_NAME),
     OO("lsync", "LFO Clock Sync", 0),
+    OO("audiorate", "LFO Audio Rate", 0),
     KN("ldelay", "LFO Delay", 0),
-    CH("porta", "Portamento", NPORTA, PO_OFF, PORTA_NAME),
-    KN("glide", "Glide Time", 250),
+    CH("lretrig", "LFO Retrig", NLFORETRIG, LR_FREE, LRETRIG_NAME),
+    CH("porta", "Glide Mode", NPORTA, PO_OFF, PORTA_NAME),
+    KN("glide", "Glide Speed", 250),
+    CH("voices", "Voices", NVOICEMODE, VO_MONO, VOICES_NAME),
+    KN("detune", "Unison Detune", 300),
     {"bendrange", "Bend Range", 1, 12, 2, K_NUM, nullptr},
     KN("bvcf", "Bender VCF", 0),
     KN("modlfo", "Mod Lever LFO", 500),
@@ -67,8 +77,7 @@ const ParamDef PARAMS[NPARAM] = {
     {"seqlen", "Seq Length", 1, NSTEP, 16, K_NUM, nullptr},
     OO("intclock", "Internal Clock", 0),
     {"tempo", "Tempo", 40, 240, 120, K_NUM, nullptr},
-    KN("drive", "Drive", 150),
-    BI("mtune", "Master Tune", 0),
+    {"mtune", "Master Tune", -500, 500, 0, K_BIPOLAR, nullptr},
     KN("mvol", "Volume", 720),
 };
 

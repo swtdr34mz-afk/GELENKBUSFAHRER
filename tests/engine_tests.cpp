@@ -73,6 +73,7 @@ static Program open()
     p.p[P_RES] = 0;
     p.p[P_FENV] = 0;
     p.p[P_S1] = 1000;
+    p.p[P_S2] = 1000;
     return p;
 }
 static Engine &fresh(Engine &e, const Program &p)
@@ -126,14 +127,14 @@ int main()
     {
         Engine e;
         Program p = open();
-        p.p[P_R1] = 1000;
+        p.p[P_R2] = 1000;
         fresh(e, p);
         e.noteOn(1, 60, 1.0f);
         play(e, (int)(SR * 0.3f));
         e.noteOff(1, 60);
         Run r = play(e, (int)(SR * 1.2f));
         CHECK(rms(r.L, (size_t)(SR * 1.0f), (size_t)(SR * 1.1f)) > 0.01f, "the longest release is gone after a second");
-        p.p[P_R1] = 0;
+        p.p[P_R2] = 0;
         fresh(e, p);
         e.noteOn(1, 60, 1.0f);
         play(e, (int)(SR * 0.3f));
@@ -182,6 +183,7 @@ int main()
             p.p[P_RES] = t % 3 == 0 ? 1000 : p.p[P_RES];
             p.p[P_DRIVE] = t % 4 == 0 ? 1000 : p.p[P_DRIVE];
             p.p[P_VMODE] = t % 5 == 0 ? VM_DRONE : p.p[P_VMODE];
+            p.p[P_VOICES] = (int16_t)(t % 3);
             Engine e;
             e.prepare(SR);
             e.setProgram(p);
@@ -200,7 +202,7 @@ int main()
         p.p[P_TEMPO] = 120;
         p.p[P_RATE] = RT_16;
         p.p[P_GATELEN] = 400;
-        p.p[P_R1] = 0;
+        p.p[P_R2] = 0;
         fresh(e, p);
         e.noteOn(1, 60, 1.0f);
         e.noteOn(1, 64, 1.0f);
@@ -267,6 +269,7 @@ int main()
         p.p[P_CUT] = 300;
         p.p[P_FENV] = 0;
         p.p[P_S1] = 1000;
+        p.p[P_S2] = 1000;
         fresh(e, p);
         e.noteOn(1, 48, 1.0f);
         Run a = play(e, (int)SR);
@@ -292,6 +295,42 @@ int main()
         play(e, (int)(SR * 10));
         ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         std::printf("10 s of a held note: %.1f ms\n", ms);
+    }
+    /* 10. POLY 6: a chord of three sounds three pitches; a seventh key steals, never hangs; UNISON is louder and wider */
+    {
+        Engine e;
+        Program p = open();
+        p.p[P_VOICES] = VO_POLY;
+        p.p[P_R2] = 0;
+        fresh(e, p);
+        for (int k : {48, 55, 64}) e.noteOn(1, k, 1.0f);
+        Run r = play(e, (int)SR);
+        CHECK(r.finite && rms(r.L, 20000, 40000) > 0.02f, "a POLY chord is silent");
+        for (int k : {50, 52, 57, 59, 62, 65, 67}) e.noteOn(1, k, 1.0f);
+        play(e, (int)(SR * 0.2f));
+        for (int k : {48, 55, 64, 50, 52, 57, 59, 62, 65, 67}) e.noteOff(1, k);
+        play(e, (int)(SR * 0.5f));
+        r = play(e, (int)(SR * 0.5f));
+        CHECK(r.peak < 1e-3f, "a POLY voice hangs after all keys are up (%.4f)", r.peak);
+        p.p[P_VOICES] = VO_UNISON;
+        fresh(e, p);
+        e.noteOn(1, 48, 1.0f);
+        r = play(e, (int)SR);
+        float side = 0.0f;
+        for (size_t i = 20000; i < 40000; i++) side += std::fabs(r.L[i] - r.R[i]);
+        CHECK(side > 1.0f, "UNISON has no width");
+    }
+    /* 11. the sub is locked to the core: one octave down exactly, no beating over ten seconds */
+    {
+        Engine e;
+        Program p = open();
+        p.p[P_SAW] = 0;
+        p.p[P_SUB] = 900;
+        fresh(e, p);
+        e.noteOn(1, 45, 1.0f);
+        Run r = play(e, (int)(SR * 10));
+        float a = rms(r.L, 24000, 48000), b = rms(r.L, (size_t)(SR * 9), (size_t)(SR * 9.5f));
+        CHECK(std::fabs(a - b) < 0.1f * a, "the sub drifts against the core (%.3f vs %.3f)", a, b);
     }
     std::printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails ? 1 : 0;

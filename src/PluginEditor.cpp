@@ -26,8 +26,8 @@ constexpr float SLOT_T = 152, SLOT_B = 324, CAP_T = 176, CAP_B = 300;   /* (the 
 constexpr float LAB_Y = 122, SUB_Y = 334, LY = 452;
 /* the sections (x from, x to) */
 struct Sec { const char *name; float x0, x1; };
-const Sec SECS[8] = {{"GLIDE", 14, 162}, {"MODULATOR", 162, 372}, {"VCO", 372, 724}, {"SOURCE MIXER", 724, 1074},
-                     {"VCF", 1074, 1356}, {"ENV 1", 1356, 1592}, {"ENV 2", 1592, 1830}, {"VCA", 1830, 1886}};
+const Sec SECS[8] = {{"GLIDE", 14, 162}, {"MODULATOR", 162, 372}, {"VCO", 372, 724}, {"SOURCE MIXER", 724, 1084},
+                     {"VCF", 1084, 1366}, {"ENV 1", 1366, 1600}, {"ENV 2", 1600, 1832}, {"VCA", 1832, 1888}};
 /* the switch-knobs' printed positions (degrees, 0 up) */
 std::vector<float> spread(int n, float span)
 {
@@ -423,13 +423,14 @@ public:
         case DOWN: ic.addTriangle(c.x - s, c.y - s * 0.6f, c.x + s, c.y - s * 0.6f, c.x, c.y + s * 0.7f); g.fillPath(ic); break;
         default:
             g.setFont(font(Face::label, juce::jmin(13.0f, face.getHeight() * 0.42f)));
-            g.drawFittedText(text, face.reduced(2.0f).toNearestInt(), Justification::centred, 1, 0.8f);
+            g.drawFittedText(label ? label() : text, face.reduced(2.0f).toNearestInt(), Justification::centred, 1, 0.8f);
         }
     }
     void poll() override
     {
         float v = isLit ? isLit() : 0.0f;
         if (std::abs(v - shown) > 0.03f) { shown = v; repaint(); }
+        if (label) { auto s = label(); if (s != shownText) { shownText = s; repaint(); } }
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
@@ -447,6 +448,7 @@ public:
     }
     swtd::Found tip() const { swtd::Found f; f.label = tipLabel.isNotEmpty() ? tipLabel : text; return f; }
     juce::String text, tipLabel;
+    std::function<juce::String()> label;
 
 private:
     Icon icon;
@@ -454,6 +456,7 @@ private:
     std::function<float()> isLit;
     bool down = false;
     float shown = -1.0f;
+    juce::String shownText;
 };
 
 /* ------------------------------------------------------------------------------- an LED --- */
@@ -501,7 +504,7 @@ public:
         auto &P = panel.proc;
         if (functionMode()) {
             if (panel.shift && key < 4) return key == panel.page ? 1.0f : 0.15f;
-            if (key < 5) return P.value(P_ARPMODE) == (key == 0 ? AM_UP : key == 1 ? AM_DOWN : key == 2 ? AM_UPDOWN : key == 3 ? AM_RANDOM : AM_ORDER) ? 1.0f : 0.12f;
+            if (key < 5) return P.value(P_ARPMODE) == key ? 1.0f : 0.12f;
             if (key >= 6 && key <= 8) return P.value(P_ARPOCT) == key - 5 ? 1.0f : 0.12f;
             if (key >= 10) return P.value(P_RATE) == key - 10 ? 1.0f : 0.12f;
             return 0.0f;
@@ -545,7 +548,7 @@ public:
         auto &P = panel.proc;
         if (functionMode() && !e.mods.isPopupMenu()) {
             if (panel.shift && key < 4) { panel.page = key; panel.say("PAGE " + juce::String(key + 1) + " / 4"); return; }
-            if (key < 5) { P.setValue(P_ARPMODE, key == 0 ? AM_UP : key == 1 ? AM_DOWN : key == 2 ? AM_UPDOWN : key == 3 ? AM_RANDOM : AM_ORDER); panel.touch(P_ARPMODE); }
+            if (key < 5) { P.setValue(P_ARPMODE, key); panel.touch(P_ARPMODE); }
             else if (key >= 6 && key <= 8) { P.setValue(P_ARPOCT, key - 5); panel.touch(P_ARPOCT); }
             else if (key >= 10) { P.setValue(P_RATE, key - 10); panel.touch(P_RATE); }
             return;
@@ -1036,8 +1039,8 @@ public:
         setWantsKeyboardFocus(true);
         startTimerHz(15);
     }
-    static constexpr int W = 760, H = 330;
-    static constexpr int N = 12;
+    static constexpr int W = 760, H = 420;
+    static constexpr int N = 18;
     void paint(juce::Graphics &g) override
     {
         using namespace juce;
@@ -1068,7 +1071,13 @@ public:
             {"VCM", String((int)proc.apvts.getRawParameterValue("vcm")->load()) + " %", false, false},
             {"FINISH", {}, true, proc.apvts.getRawParameterValue("finish")->load() > 0.5f},
             {"GATE LENGTH", val(P_GATELEN), false, false},
-            {"ENV TRIGGER", val(P_ETRIG), false, false},
+            {"UNISON DETUNE", val(P_DETUNE), false, false},
+            {"ENV MERGE", {}, true, proc.value(P_ENVMERGE) != 0},
+            {"ENV 1 RETRIG", {}, true, proc.value(P_E1RETRIG) != 0},
+            {"ENV 2 RETRIG", {}, true, proc.value(P_E2RETRIG) != 0},
+            {"ENV 1 VELOCITY", {}, true, proc.value(P_E1VEL) != 0},
+            {"ENV 2 VELOCITY", {}, true, proc.value(P_E2VEL) != 0},
+            {"LFO RETRIG", val(P_LRETRIG), false, false},
         };
         for (int i = 0; i < N; i++) {
             auto gr = global(i);
@@ -1117,7 +1126,13 @@ public:
             case 8: vcm->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, vcm->getValue() + 0.1f * (float)dir)); break;
             case 9: fin->setValueNotifyingHost(fin->getValue() > 0.5f ? 0.0f : 1.0f); break;
             case 10: proc.setValue(P_GATELEN, proc.value(P_GATELEN) + dir * 10 * big); break;
-            case 11: proc.setValue(P_ETRIG, (proc.value(P_ETRIG) + dir + NENVTRIG) % NENVTRIG); break;
+            case 11: proc.setValue(P_DETUNE, proc.value(P_DETUNE) + dir * 10 * big); break;
+            case 12: proc.setValue(P_ENVMERGE, proc.value(P_ENVMERGE) ? 0 : 1); break;
+            case 13: proc.setValue(P_E1RETRIG, proc.value(P_E1RETRIG) ? 0 : 1); break;
+            case 14: proc.setValue(P_E2RETRIG, proc.value(P_E2RETRIG) ? 0 : 1); break;
+            case 15: proc.setValue(P_E1VEL, proc.value(P_E1VEL) ? 0 : 1); break;
+            case 16: proc.setValue(P_E2VEL, proc.value(P_E2VEL) ? 0 : 1); break;
+            case 17: proc.setValue(P_LRETRIG, (proc.value(P_LRETRIG) + dir + NLFORETRIG) % NLFORETRIG); break;
             default: break;
             }
             repaint();
@@ -1264,17 +1279,18 @@ struct FaderAt { int p; float x; const char *top, *bottom; };
 const FaderAt FADERS[] = {
     {P_LRATE, 290, "LFO RATE", nullptr}, {P_LDELAY, 342, "DELAY", nullptr},
     {P_VMOD, 404, "PITCH MOD", "LFO"}, {P_VENV, 562, "PITCH MOD", "ENV 1"}, {P_PWM, 616, "PWM MOD", nullptr},
-    {P_SUB, 816, "SUB", nullptr}, {P_PULSE, 870, "PULSE", nullptr}, {P_SAW, 924, "SAW", nullptr}, {P_NOISE, 978, "NOISE", nullptr}, {P_DRIVE, 1032, "DRIVE", nullptr},
-    {P_CUT, 1104, "FREQ", nullptr}, {P_RES, 1158, "RES", nullptr}, {P_FENV, 1212, "ENV 1", nullptr}, {P_FMOD, 1266, "LFO", nullptr}, {P_TRACK, 1320, "KYBD", nullptr},
-    {P_A1, 1386, "ATTACK", nullptr}, {P_D1, 1440, "DECAY", nullptr}, {P_S1, 1494, "SUSTAIN", nullptr}, {P_R1, 1548, "RELEASE", nullptr},
-    {P_A2, 1612, "ATTACK", nullptr}, {P_D2, 1666, "DECAY", nullptr}, {P_S2, 1720, "SUSTAIN", nullptr}, {P_R2, 1774, "RELEASE", nullptr},
+    {P_SUB, 806, "SUB", nullptr}, {P_PULSE, 856, "PULSE", nullptr}, {P_SAW, 906, "SAW", nullptr}, {P_TRI, 956, "TRI", nullptr},
+    {P_NOISE, 1006, "NOISE", nullptr}, {P_DRIVE, 1056, "DRIVE", nullptr},
+    {P_CUT, 1114, "FREQ", nullptr}, {P_RES, 1168, "RES", nullptr}, {P_FENV, 1222, "ENV 1", nullptr}, {P_FMOD, 1276, "LFO", nullptr}, {P_TRACK, 1330, "KYBD", nullptr},
+    {P_A1, 1396, "ATTACK", nullptr}, {P_D1, 1450, "DECAY", nullptr}, {P_S1, 1504, "SUSTAIN", nullptr}, {P_R1, 1558, "RELEASE", nullptr},
+    {P_A2, 1628, "ATTACK", nullptr}, {P_D2, 1682, "DECAY", nullptr}, {P_S2, 1736, "SUSTAIN", nullptr}, {P_R2, 1790, "RELEASE", nullptr},
 };
 struct SwitchAt { int p; float x, y; std::vector<int> vals; std::vector<const char *> names; };
 const SwitchAt SWITCHES[] = {
     {P_PORTA, 46, 250, {PO_OFF, PO_ON, PO_AUTO}, {"OFF", "ON", "AUTO"}},
     {P_PWMSRC, 684, 250, {PS_LFO, PS_MAN, PS_ENV}, {"LFO", "MAN", "ENV 1"}},
     {P_SUBTYPE, 756, 250, {SB_1OCT, SB_2OCT, SB_2PUL}, {"-1 OCT", "-2 OCT", "-2 PUL"}},
-    {P_VMODE, 1856, 280, {VM_ENV1, VM_ENV2, VM_GATE, VM_DRONE}, {"ENV 1", "ENV 2", "GATE", "DRONE"}},
+    {P_VMODE, 1860, 280, {VM_ENV2, VM_GATE, VM_CYCLE, VM_DRONE}, {"ENV 2", "GATE", "CYCLE", "DRONE"}},
 };
 constexpr float XSTEP0 = 664, STEPW = 46, VOLX = 70, TEMPOX = 164, XT[6] = {256, 310, 364, 418, 472, 526};
 } // namespace
@@ -1305,11 +1321,23 @@ void Panel::build()
     auto btn = [this](int b) { return [this, b](bool down) { if (down) proc.command(GelenkbusfahrerProcessor::C_BUTTON, b); }; };
 
     /* GLIDE, MODULATOR, VCO */
-    knob(P_GLIDE, 118, 214, 46);
+    knob(P_GLIDE, 118, 200, 46);
     knob(P_LWAVE, 212, 214, 50, A_WAVE);
-    key(juce::Rectangle<float>(64, 30).withCentre({212, 304}), "SYNC", Key::NONE,
-        [this](bool down) { if (down) { proc.setValue(P_LSYNC, proc.value(P_LSYNC) ? 0 : 1); touch(P_LSYNC); } },
-        [this] { return proc.value(P_LSYNC) ? 1.0f : 0.0f; })->tipLabel = "LFO CLOCK SYNC";
+    key(juce::Rectangle<float>(76, 30).withCentre({212, 304}), "AUDIO RATE", Key::NONE,
+        [this](bool down) {
+            if (!down) return;
+            const int p = shift ? P_LSYNC : P_AUDIORATE;
+            shift = false;
+            proc.setValue(p, proc.value(p) ? 0 : 1);
+            touch(p);
+        },
+        [this] { return proc.value(P_AUDIORATE) || proc.value(P_LSYNC) ? 1.0f : 0.0f; })->tipLabel = "AUDIO RATE (SHIFT: CLOCK SYNC)";
+    /* VOICES: MONO, POLY 6, UNISON 6 (the key shows which) */
+    auto *vk = key(juce::Rectangle<float>(84, 30).withCentre({100, 330}), "MONO", Key::NONE,
+        [this](bool down) { if (down) { proc.setValue(P_VOICES, (proc.value(P_VOICES) + 1) % NVOICEMODE); touch(P_VOICES); } },
+        [this] { return proc.value(P_VOICES) != VO_MONO ? 1.0f : 0.0f; });
+    vk->tipLabel = "VOICES";
+    vk->label = [this] { const int v = proc.value(P_VOICES); return juce::String(v == VO_MONO ? "MONO" : v == VO_POLY ? "POLY 6" : "UNI 6"); };
     led(258, 128, [this] { return proc.lfoLed[0].load(); });
     knob(P_RANGE, 482, 214, 52, A_RANGE);
 
@@ -1501,10 +1529,10 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         }
     }
     print("MODE", 46, LAB_Y - 0.0f - 14.0f, 10.5f, 60.0f, Justification::centred, 0.7f);
-    print("SPEED", 118, 248, 13.0f, 90.0f, Justification::centred, 1.0f, true);
+    print("SPEED", 118, 232, 13.0f, 90.0f, Justification::centred, 1.0f, true);
     print("WAVEFORM", 212, LAB_Y - 3.0f, 13.0f, 100.0f, Justification::centred, 1.0f, true);
     {   /* the waveform switch-knob's positions */
-        const char *wn[6] = {"TRI", "SQR", "SAW", "SIN", "RND", "NOISE"};
+        const char *wn[6] = {"TRI", "SQR", "RND", "NOISE", "SAW", "SIN"};
         for (int i = 0; i < 6; i++) {
             float a = deg(A_WAVE[(size_t)i]), rr = 25.0f + 20.0f;
             print(wn[i], 212 + rr * std::sin(a), 214 - rr * std::cos(a) - 7.0f, 9.5f, 40.0f, Justification::centred, 0.85f);
@@ -1518,7 +1546,7 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
             print(rn[i], 482 + rr * std::sin(a), 214 - rr * std::cos(a) - 7.0f, 10.0f, 30.0f, Justification::centred, 0.85f);
         }
     }
-    print("VCA", 1834, LAB_Y - 14.0f, 10.5f, 60.0f, Justification::centred, 0.7f);
+    print("VCA", 1838, LAB_Y - 14.0f, 10.5f, 60.0f, Justification::centred, 0.7f);
     print("PWM SOURCE", 684, LAB_Y - 14.0f, 10.5f, 80.0f, Justification::centred, 0.7f);
     print("SUB RANGE", 756, LAB_Y - 14.0f, 10.5f, 80.0f, Justification::centred, 0.7f);
 
@@ -1530,7 +1558,7 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
     print("SHIFT +", 0.5f * (XT[0] + XT[1]) - 20.0f, 409, 9.5f, 50.0f, Justification::centred, 0.55f);
     box("PAGE", XSTEP0 - 18, XSTEP0 + 3 * STEPW + 18, 416);
     {
-        const char *arp[5] = {"UP", "DOWN", "U/D", "RND", "ORDER"}, *oct[3] = {"1", "2", "3"};
+        const char *arp[5] = {"DWN", "D&U", "U&D", "UP", "RND"}, *oct[3] = {"1", "2", "3"};
         for (int i = 0; i < 5; i++) print(arp[i], XSTEP0 + STEPW * (float)i, 480, 10.0f, 46.0f);
         for (int i = 0; i < 3; i++) print(oct[i], XSTEP0 + STEPW * (float)(6 + i), 480, 10.0f, 46.0f);
         for (int i = 0; i < 6; i++) print(RATE_NAME[i], XSTEP0 + STEPW * (float)(10 + i), 480, 10.0f, 46.0f);

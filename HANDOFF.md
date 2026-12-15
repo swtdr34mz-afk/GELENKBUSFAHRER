@@ -9,6 +9,12 @@
   weisse Step-Tasten, OLED); KEYS klappt eine transparente 32-Tasten-Klaviatur aus (BEND, MOD, OCT -/+, HOLD).
 - Entwurfs-PR #1 (Branch first-version, Label hold).
 
+## Engine nach dem Manual (15.12.)
+- Quelle: Manual V0.9 (vom Nutzer hochgeladen). Umgesetzt: Mixer mit TRI, VCA ENV2/GATE/CYCLE/DRONE, ENV-Menue (MERGE, RETRIG, VEL),
+  LFO TRI/SQR/RND/NOISE (+SAW/SINE), AUDIO RATE, LFO RETRIG ON/OFF/FREE, Glide bis 5 s, Arp DWN/D&U/U&D/UP/RND.
+- Eigenes: VOICES MONO / POLY 6 / UNISON 6 (Arp/Seq einstimmig), DRIVE statt EXT IN, LFO DELAY.
+- Noch nicht: Song Mode, Trigger Edit fuers Arp, Step-Velocity, MPE fuer POLY.
+
 ## Offen
 - Toms Urteil zum Look, Feinschliff nach Baustandard 2a (Abnutzung je Fader, Staub, Licht).
 - TipsText.h / ManualText.h sind noch von DOPPELKOPF: Manual-Eintrag schreiben, tips.py laufen lassen.
