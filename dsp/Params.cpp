@@ -76,10 +76,10 @@ const ParamDef PARAMS[NPARAM] = {
     {"tempo", "Tempo", 40, 240, 120, K_NUM, nullptr},
     {"mtune", "Master Tune", -500, 500, 0, K_BIPOLAR, nullptr},
     KN("mvol", "Volume", 720),
-    KN("hall", "Hall", 0),
-    KN("halltime", "Hall Time", 550),
-    KN("halltone", "Hall Tone", 400),
-    KN("hallshim", "Hall Shimmer", 0),
+    KN("hall", "Tunnel", 0),
+    KN("halltime", "Tunnel Time", 550),
+    KN("halltone", "Tunnel Tone", 400),
+    KN("hallshim", "Tunnel Shimmer", 0),
     OO("fart", "Gelenkbusfahrer", 0),
 };
 
@@ -108,7 +108,7 @@ std::string tipName(int p)
     switch (p) {
     case P_PORTA: return "GLIDE MODE";
     case P_GLIDE: return "GLIDE SPEED";
-    case P_HALL: return "GLIDE HALL";
+    case P_HALL: return "GLIDE TUNNEL";
     case P_LWAVE: return "MODULATOR WAVEFORM";
     case P_LRATE: return "MODULATOR LFO RATE";
     case P_LDELAY: return "MODULATOR DELAY";

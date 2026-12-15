@@ -72,7 +72,7 @@ void GelenkbusfahrerProcessor::setupRemote()
     remote.addParam("r1", "Release", "ENV");
     remote.addParam("lrate", "LFO Rate", "PERFORM");
     remote.addParam("drive", "Drive", "PERFORM");
-    remote.addParam("hall", "Hall", "PERFORM");
+    remote.addParam("hall", "Tunnel", "PERFORM");
     remote.addParam("mvol", "Volume", "PERFORM");
     remote.addAction("run", "Run", "PERFORM", [this] { command(C_BUTTON, gb::Engine::B_RUN); }, swtd::remote::Kind::pad);
     remote.addAction("panic", "Panic", "PERFORM", [this] { command(C_PANIC); }, swtd::remote::Kind::pad);

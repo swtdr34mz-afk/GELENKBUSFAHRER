@@ -894,38 +894,88 @@ public:
     {
         using namespace juce;
         const bool on = lit && lit();
-        auto r = getLocalBounds().toFloat().reduced(2.0f);
-        /* the box: yellow, worn at the edges, a screw each side */
-        ColourGradient yg(Colour(0xffe8b923), r.getX(), r.getY(), Colour(0xffb38512), r.getX(), r.getBottom(), false);
-        g.setGradientFill(yg);
-        g.fillRoundedRectangle(r, 7.0f);
-        g.setColour(Colours::black.withAlpha(0.35f));
-        g.drawRoundedRectangle(r.reduced(0.5f), 7.0f, 1.2f);
-        g.setColour(Colours::white.withAlpha(0.25f));
-        g.drawLine(r.getX() + 8.0f, r.getY() + 2.0f, r.getRight() - 8.0f, r.getY() + 2.0f, 1.0f);
-        for (float sx : {r.getX() + 9.0f, r.getRight() - 9.0f}) {
-            auto s = Rectangle<float>(6.0f, 6.0f).withCentre({sx, r.getCentreY()});
-            g.setColour(Colour(0xff6b6f74)); g.fillEllipse(s);
-            g.setColour(Colours::black.withAlpha(0.5f)); g.drawLine(s.getX() + 1, s.getCentreY(), s.getRight() - 1, s.getCentreY(), 1.0f);
+        auto r = getLocalBounds().toFloat();
+        const float cy = r.getCentreY();
+        /* the grab pole: a yellow powder-coated tube running through, round in the light (the lamp is to the left) */
+        auto pole = Rectangle<float>(r.getX(), cy - 7.0f, r.getWidth(), 14.0f);
+        {
+            ColourGradient pg(Colour(0xff8a6a06), 0.0f, pole.getY(), Colour(0xff6e5204), 0.0f, pole.getBottom(), false);
+            pg.addColour(0.22, Colour(0xfff2cf2a));
+            pg.addColour(0.38, Colour(0xffffe878));
+            pg.addColour(0.55, Colour(0xffe2b81c));
+            pg.addColour(0.85, Colour(0xff9c7708));
+            g.setGradientFill(pg);
+            g.fillRect(pole);
+            Random rnd(4711);                                       /* (worn by hands: darker grip marks, a few specks) */
+            for (int i = 0; i < 40; i++) {
+                g.setColour(Colour(0xff3a2c02).withAlpha(0.05f + 0.08f * rnd.nextFloat()));
+                g.fillEllipse(pole.getX() + rnd.nextFloat() * pole.getWidth(), pole.getY() + 2.0f + rnd.nextFloat() * 10.0f, 1.2f, 1.2f);
+            }
         }
-        /* the button: red, domed; pressed it sits deeper and glows from inside */
-        auto b = Rectangle<float>(r.getHeight() - 8.0f, r.getHeight() - 8.0f).withCentre(r.getCentre()).withWidth(r.getWidth() - 34.0f).withCentre(r.getCentre());
-        g.setColour(Colours::black.withAlpha(0.45f));
-        g.fillRoundedRectangle(b.expanded(2.0f), b.getHeight() * 0.5f);
-        if (on) b = b.translated(0.0f, 1.0f);
-        const Colour red = on ? Colour(0xffff3b2a) : Colour(0xffc4170e);
-        ColourGradient rg(red.brighter(on ? 0.6f : 0.25f), b.getCentreX(), b.getY() + b.getHeight() * 0.3f, red.darker(0.6f), b.getCentreX(), b.getBottom(), true);
-        g.setGradientFill(rg);
-        g.fillRoundedRectangle(b, b.getHeight() * 0.5f);
-        if (on) {
-            g.setColour(Colour(0xffff6a50).withAlpha(0.35f));
-            g.fillRoundedRectangle(b.reduced(4.0f), b.getHeight() * 0.4f);
+        /* the housing: black, glossy moulded plastic, rounded, a bevel catching the light; a screw at each end */
+        auto h = Rectangle<float>(r.getWidth() - 22.0f, r.getHeight() - 4.0f).withCentre(r.getCentre());
+        g.setColour(Colours::black.withAlpha(0.55f));
+        g.fillRoundedRectangle(h.translated(1.5f, 2.0f), 9.0f);
+        {
+            ColourGradient hg(Colour(0xff3a3c40), h.getX(), h.getY(), Colour(0xff0c0d0e), h.getX(), h.getBottom(), false);
+            hg.addColour(0.45, Colour(0xff1a1b1d));
+            g.setGradientFill(hg);
+            g.fillRoundedRectangle(h, 9.0f);
+            /* the gloss: a soft window of the lamp on the left shoulder, a thin rim light on top */
+            ColourGradient gl(Colours::white.withAlpha(0.20f), h.getX() + 14.0f, h.getY() + 6.0f, Colours::white.withAlpha(0.0f), h.getX() + 34.0f, h.getY() + 22.0f, true);
+            g.setGradientFill(gl);
+            g.fillRoundedRectangle(h.reduced(2.0f), 8.0f);
+            g.setColour(Colours::white.withAlpha(0.22f));
+            Path rim; rim.addRoundedRectangle(h.reduced(0.8f), 8.5f);
+            g.saveState(); g.reduceClipRegion(h.withHeight(h.getHeight() * 0.35f).toNearestInt()); g.strokePath(rim, PathStrokeType(1.0f)); g.restoreState();
+            g.setColour(Colours::black.withAlpha(0.7f));
+            g.drawRoundedRectangle(h.reduced(0.4f), 9.0f, 0.8f);
         }
-        g.setColour(Colours::white.withAlpha(isMouseOver() ? 0.32f : 0.22f));
-        g.fillEllipse(b.withHeight(b.getHeight() * 0.35f).reduced(b.getWidth() * 0.18f, 1.0f).translated(0.0f, 2.0f));
-        g.setColour(Colours::white.withAlpha(on ? 1.0f : 0.92f));
-        g.setFont(font(Face::label, 15.0f));
+        for (float sx : {h.getX() + 9.5f, h.getRight() - 9.5f}) {
+            auto s = Rectangle<float>(7.0f, 7.0f).withCentre({sx, cy});
+            g.setColour(Colours::black.withAlpha(0.6f)); g.fillEllipse(s.expanded(1.0f));
+            ColourGradient sg(Colour(0xffd8dade), s.getX(), s.getY(), Colour(0xff55585c), s.getRight(), s.getBottom(), false);
+            g.setGradientFill(sg); g.fillEllipse(s);
+            g.setColour(Colour(0xff2a2c2e));
+            const float a = sx < cy * 4.0f ? 0.6f : 2.1f;                       /* (the two slots never line up) */
+            g.drawLine(s.getCentreX() - 2.6f * std::cos(a), cy - 2.6f * std::sin(a), s.getCentreX() + 2.6f * std::cos(a), cy + 2.6f * std::sin(a), 1.2f);
+            g.drawLine(s.getCentreX() + 2.6f * std::sin(a), cy - 2.6f * std::cos(a), s.getCentreX() - 2.6f * std::sin(a), cy + 2.6f * std::cos(a), 1.2f);
+        }
+        /* the bezel and the button: a square red cap with soft corners, white STOP; pressed it sinks and glows inside */
+        auto bz = Rectangle<float>(58.0f, h.getHeight() - 8.0f).withCentre(h.getCentre());
+        g.setColour(Colour(0xff050505));
+        g.fillRoundedRectangle(bz, 4.0f);
+        g.setColour(Colours::white.withAlpha(0.10f));
+        g.drawLine(bz.getX() + 3.0f, bz.getBottom() - 0.5f, bz.getRight() - 3.0f, bz.getBottom() - 0.5f, 1.0f);
+        auto b = bz.reduced(2.5f);
+        if (on) b = b.reduced(0.8f).translated(0.0f, 0.8f);
+        const Colour red = on ? Colour(0xffff2a14) : Colour(0xffd41a0c);
+        {
+            ColourGradient rg(red.brighter(0.18f), b.getX(), b.getY(), red.darker(0.35f), b.getX(), b.getBottom(), false);
+            g.setGradientFill(rg);
+            g.fillRoundedRectangle(b, 3.0f);
+            if (on) {                                                    /* (lit from inside: the middle brightest) */
+                ColourGradient ig(Colour(0xffff9a6a).withAlpha(0.75f), b.getCentreX(), b.getCentreY(), Colour(0xffff2a14).withAlpha(0.0f), b.getRight(), b.getCentreY(), true);
+                g.setGradientFill(ig);
+                g.fillRoundedRectangle(b, 3.0f);
+            }
+            /* the satin top: a faint band of the lamp, a darker lower edge */
+            g.setColour(Colours::white.withAlpha(isMouseOver() ? 0.16f : 0.11f));
+            g.fillRoundedRectangle(b.withHeight(b.getHeight() * 0.42f).reduced(2.0f, 1.0f), 2.0f);
+            g.setColour(Colours::black.withAlpha(0.25f));
+            g.drawLine(b.getX() + 2.0f, b.getBottom() - 0.6f, b.getRight() - 2.0f, b.getBottom() - 0.6f, 1.0f);
+        }
+        g.setColour(Colours::black.withAlpha(0.25f));
+        g.setFont(font(Face::label, 14.5f).boldened());
+        g.drawText("STOP", b.translated(0.0f, 0.8f), Justification::centred);
+        g.setColour(Colour(0xfff6f3ee).withAlpha(on ? 1.0f : 0.95f));
         g.drawText("STOP", b, Justification::centred);
+        /* worn: the print rubbed at the middle of the cap, a couple of specks of dust in the bezel */
+        g.setColour(red.withAlpha(0.35f));
+        g.fillEllipse(Rectangle<float>(10.0f, 5.0f).withCentre(b.getCentre().translated(3.0f, 1.0f)));
+        g.setColour(Colour(0xffbfb6a8).withAlpha(0.35f));
+        g.fillEllipse(bz.getX() + 1.0f, bz.getBottom() - 3.0f, 1.4f, 1.4f);
+        g.fillEllipse(bz.getRight() - 3.5f, bz.getY() + 1.2f, 1.1f, 1.1f);
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
@@ -1423,7 +1473,7 @@ void Panel::build()
         pick(mt, 100, P_HALLTIME, {{"Short (2 s)", 0}, {"Medium", 350}, {"Long", 550}, {"Huge", 780}, {"Endless", 1000}});
         pick(mo, 200, P_HALLTONE, {{"Dark", 0}, {"Warm", 400}, {"Bright", 750}, {"Shiny", 1000}});
         pick(ms, 300, P_HALLSHIM, {{"Off", 0}, {"Soft", 350}, {"Full", 700}, {"Choir", 1000}});
-        m.addSectionHeader("HALL");
+        m.addSectionHeader("TUNNEL");
         m.addSubMenu("Time", mt);
         m.addSubMenu("Tone", mo);
         m.addSubMenu("Shimmer", ms);
@@ -1656,7 +1706,7 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
     }
     print("MODE", 46, LAB_Y - 0.0f - 14.0f, 10.5f, 60.0f, Justification::centred, 0.7f);
     print("SPEED", 118, 232, 13.0f, 90.0f, Justification::centred, 1.0f, true);
-    print("HALL", 118, 304, 13.0f, 90.0f, Justification::centred, 1.0f, true);
+    print("TUNNEL", 118, 304, 13.0f, 90.0f, Justification::centred, 1.0f, true);
     print("WAVEFORM", 212, LAB_Y - 3.0f, 13.0f, 100.0f, Justification::centred, 1.0f, true);
     {   /* the waveform switch-knob's positions */
         const char *wn[6] = {"TRI", "SQR", "RND", "NOISE", "SAW", "SIN"};
