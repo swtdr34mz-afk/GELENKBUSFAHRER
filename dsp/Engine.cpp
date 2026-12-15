@@ -123,33 +123,59 @@ struct Env {
     }
 };
 
-/* the driver's button: a fart instead of the voice. Lips buzzing (a pulse train whose period wobbles), a cavity
- * (a resonant band pass), some wet noise, a pitch that falls or squeaks, flaps (the air stutters). Every note picks
- * one of five kinds at random and its own numbers, so no two are the same */
+/* the driver's button: a fart instead of the voice, modelled on the real thing. A flap (the sphincter) opens once
+ * per cycle and lets out a puff of air: each puff rings two body resonances (a low one ~120-260 Hz, a mid one
+ * ~350-700 Hz) and has a short hiss of air with it. The pressure behind it rises, wobbles and dies away; the flap
+ * buzzes faster when the pressure is high, never exactly in time (jitter), never equally loud (shimmer), and when
+ * the pressure drops below what keeps it shut it sputters or only hisses. All of it muffled, as through clothes.
+ * Every note picks one of five kinds at random, with its own numbers */
 struct Fart {
     int kind = 0;
-    float t = 0.0f, dur = 0.0f, f0 = 80.0f, fall = 0.3f, ph = 0.0f, jit = 1.0f, duty = 0.25f, lip = 0.0f;
-    float wet = 0.2f, cav = 350.0f, q = 2.0f, s1 = 0.0f, s2 = 0.0f, wob = 0.0f, wobPh = 0.0f;
-    float flapHz = 0.0f, flapN = 0.0f, flapT = 1.0f, flap = 1.0f, lvl = 0.0f, rel = 1.0f, nz = 0.0f;
+    float t = 0.0f, dur = 1.0f, f0 = 80.0f, ph = 0.0f, jit = 1.0f, jitAmt = 0.08f, rise = 0.02f, fallPow = 1.0f;
+    float wob = 1.0f, wobT = 1.0f, wobN = 0.0f, wobRate = 25.0f, wobDepth = 0.1f, tens = 1.0f, tensT = 1.0f, tensEnd = 1.0f;
+    float wet = 0.2f, thr = 0.06f, hiss = 0.0f, hissE = 0.0f, rel = 1.0f, drive = 1.0f, gain = 1.0f;
+    float fr1 = 180.0f, fr2 = 500.0f, q1 = 6.0f, q2 = 4.0f, lpHz = 1400.0f;
+    float a1 = 0, a2 = 0, b1 = 0, y11 = 0, y12 = 0, c1 = 0, c2 = 0, d1 = 0, y21 = 0, y22 = 0, lp1 = 0, lp2 = 0, lpK = 0.2f, srd = 48000.0f;
     bool on = false;
     static float r01(uint32_t &s) { s = s * 1664525u + 1013904223u; return (float)(s >> 8) * (1.0f / 16777216.0f); }
-    void start(int note, uint32_t &s)
+    static void reso(float f, float q, float sr, float &A1, float &A2, float &B)
+    {
+        const float r = std::exp(-3.14159265f * f / (q * sr)), w = 6.2831853f * f / sr;
+        A1 = 2.0f * r * std::cos(w); A2 = -r * r; B = (1.0f - r * r) * 0.5f;
+    }
+    void start(int note, uint32_t &s, float sr)
     {
         static std::atomic<uint32_t> calls{0};                         /* (a new one every time, in every instance) */
         s ^= (++calls) * 0x9E3779B9u + (uint32_t)note * 7919u;
         r01(s);
         kind = (int)(r01(s) * 5.0f) % 5;
-        const float k = std::pow(2.0f, (float)(note - 60) / 24.0f);    /* (the keys move it, half as much as a note) */
         auto rr = [&](float a, float b) { return a + (b - a) * r01(s); };
+        const float k = std::pow(2.0f, (float)(note - 60) / 30.0f);    /* (the keys move it a little) */
         switch (kind) {
-        case 0: dur = rr(0.18f, 0.40f); f0 = rr(75, 115); fall = rr(0.2f, 0.5f); duty = 0.25f; wet = 0.15f; cav = rr(300, 450); q = 2.5f; flapHz = 0; wob = 0.02f; break;   /* the toot */
-        case 1: dur = rr(0.8f, 1.6f); f0 = rr(190, 330); fall = rr(-0.25f, 0.1f); duty = 0.12f; wet = 0.04f; cav = rr(800, 1200); q = 5.0f; flapHz = 0; wob = 0.07f; break; /* the squeaker */
-        case 2: dur = rr(0.5f, 1.0f); f0 = rr(50, 80); fall = rr(0.1f, 0.4f); duty = 0.35f; wet = 0.55f; cav = rr(260, 380); q = 1.6f; flapHz = rr(11, 22); wob = 0.04f; break; /* the wet one */
-        case 3: dur = rr(1.0f, 2.2f); f0 = rr(34, 52); fall = rr(0.0f, 0.25f); duty = 0.4f; wet = 0.3f; cav = rr(180, 260); q = 1.8f; flapHz = rr(4, 7); wob = 0.03f; break;   /* the rumble */
-        default: dur = rr(0.35f, 0.7f); f0 = rr(90, 150); fall = rr(-0.1f, 0.3f); duty = 0.2f; wet = 0.1f; cav = rr(400, 650); q = 3.0f; flapHz = rr(25, 40); wob = 0.05f; break; /* the machine gun */
+        case 0: /* the classic: a firm "brrp", quick rise, dies away */
+            dur = rr(0.35f, 0.7f); f0 = rr(70, 110); jitAmt = 0.07f; rise = 0.012f; fallPow = 1.6f; wobRate = rr(14, 24); wobDepth = 0.12f;
+            tensEnd = rr(1.0f, 1.4f); wet = 0.12f; thr = 0.05f; fr1 = rr(150, 210); fr2 = rr(420, 560); q1 = 7; q2 = 5; lpHz = 1500; drive = 1.6f; break;
+        case 1: /* the squeaker: tight, high, long, gets tighter */
+            dur = rr(0.9f, 1.8f); f0 = rr(150, 230); jitAmt = 0.035f; rise = 0.04f; fallPow = 0.8f; wobRate = rr(5, 9); wobDepth = 0.18f;
+            tensEnd = rr(1.3f, 1.9f); wet = 0.04f; thr = 0.04f; fr1 = rr(240, 320); fr2 = rr(600, 800); q1 = 9; q2 = 7; lpHz = 2200; drive = 1.3f; break;
+        case 2: /* the wet one: low, loose, sputtering */
+            dur = rr(0.6f, 1.2f); f0 = rr(45, 70); jitAmt = 0.22f; rise = 0.008f; fallPow = 1.2f; wobRate = rr(18, 32); wobDepth = 0.55f;
+            tensEnd = rr(0.9f, 1.2f); wet = 0.6f; thr = 0.16f; fr1 = rr(120, 170); fr2 = rr(350, 450); q1 = 4; q2 = 3; lpHz = 1100; drive = 2.2f; break;
+        case 3: /* the long rumble: deep, slow, rolling */
+            dur = rr(1.4f, 2.4f); f0 = rr(38, 55); jitAmt = 0.1f; rise = 0.06f; fallPow = 0.9f; wobRate = rr(4, 8); wobDepth = 0.35f;
+            tensEnd = rr(1.1f, 1.6f); wet = 0.2f; thr = 0.07f; fr1 = rr(110, 150); fr2 = rr(320, 420); q1 = 6; q2 = 4; lpHz = 900; drive = 2.0f; break;
+        default: /* the stutter: pfft-pfft-prrt, pressure in bursts */
+            dur = rr(0.6f, 1.1f); f0 = rr(80, 130); jitAmt = 0.12f; rise = 0.005f; fallPow = 1.0f; wobRate = rr(6, 11); wobDepth = 0.95f;
+            tensEnd = rr(1.0f, 1.5f); wet = 0.3f; thr = 0.25f; fr1 = rr(160, 230); fr2 = rr(450, 650); q1 = 6; q2 = 4; lpHz = 1300; drive = 1.8f; break;
         }
         f0 *= k;
-        t = 0.0f; ph = 0.0f; jit = 1.0f; flapN = 0.0f; flap = 1.0f; flapT = 1.0f; rel = 1.0f; s1 = s2 = 0.0f; lip = 0.0f;
+        srd = sr;
+        reso(fr1, q1, sr, a1, a2, b1);
+        reso(fr2, q2, sr, c1, c2, d1);
+        lpK = 1.0f - std::exp(-6.2831853f * lpHz / sr);
+        gain = 6.0f * std::sqrt(q1 * 0.25f);
+        t = 0.0f; ph = 0.0f; jit = 1.0f; wob = 1.0f; wobT = 1.0f; wobN = 0.0f; tens = 1.0f; tensT = 1.0f;
+        y11 = y12 = y21 = y22 = lp1 = lp2 = 0.0f; hissE = 0.0f; rel = 1.0f;
         on = true;
     }
     inline float tick(bool gate, float sr, uint32_t &s)
@@ -157,27 +183,47 @@ struct Fart {
         if (!on) return 0.0f;
         const float x = t / dur;
         t += 1.0f / sr;
-        if (!gate) rel -= 1.0f / (0.05f * sr);                           /* (let go: gone in 50 ms) */
+        if (!gate) rel -= 1.0f / (0.06f * sr);                           /* (let go: gone in 60 ms, a squeeze) */
         if (x >= 1.0f || rel <= 0.0f) { on = false; return 0.0f; }
-        wobPh += 5.5f / sr; if (wobPh >= 1.0f) wobPh -= 1.0f;
-        const float f = f0 * (1.0f + fall * (1.0f - x) - 0.5f * fall) * (1.0f + wob * std::sin(6.2831853f * wobPh)) * jit;
-        ph += f / sr;
-        if (ph >= 1.0f) { ph -= 1.0f; jit = 1.0f + 0.22f * (r01(s) - 0.5f); }   /* (the lips never twice the same) */
-        lip += ((ph < duty ? 1.0f : -duty / (1.0f - duty)) - lip) * 0.35f;
-        nz += ((r01(s) * 2.0f - 1.0f) - nz) * 0.5f;
-        float in = lip * (1.0f - wet) + nz * wet * (0.4f + 0.6f * std::fabs(lip));
-        if (flapHz > 0.0f) {                                             /* (the air stutters) */
-            flapN += flapHz / sr;
-            if (flapN >= 1.0f) { flapN -= 1.0f; flapT = r01(s) < 0.3f ? 0.05f : 0.5f + 0.5f * r01(s); }
-            flap += (flapT - flap) * 0.004f;
-            in *= flap;
+        /* the pressure: a quick rise, a fall shaped per kind, wobbling at random (the gut pushes unevenly) */
+        float pr = std::min(1.0f, t / rise) * std::pow(1.0f - x, fallPow) * std::max(0.0f, rel);
+        wobN += wobRate / sr;
+        if (wobN >= 1.0f) { wobN -= 1.0f; wobT = 1.0f - wobDepth * r01(s); tensT = 1.0f + 0.12f * (r01(s) - 0.5f); }
+        wob += (wobT - wob) * (60.0f / sr);
+        tens += (tensT - tens) * (8.0f / sr);
+        pr *= wob;
+        /* the flap: faster with more pressure, tighter towards the end */
+        const float tight = tens * (1.0f + (tensEnd - 1.0f) * x);
+        const float f = f0 * tight * (0.7f + 0.5f * std::sqrt(std::max(0.0f, pr))) * jit;
+        float exc = 0.0f;
+        const bool buzz = pr > thr;
+        if (buzz) {
+            ph += f / sr;
+            if (ph >= 1.0f) {
+                ph -= 1.0f;
+                jit = 1.0f + jitAmt * (2.0f * r01(s) - 1.0f);
+                const float shimmer = 0.6f + 0.8f * r01(s);
+                exc = (pr - thr) * shimmer;                                   /* (a puff) */
+                hissE = std::max(hissE, wet * pr * shimmer);                  /* (and its splutter) */
+            }
+        } else {
+            ph = 0.9f;                                                        /* (shut: the next opening comes at once) */
         }
-        const float g = std::tan(3.14159265f * std::min(cav * (1.0f + 0.3f * (1.0f - x)), sr * 0.4f) / sr), kq = 1.0f / q;
-        const float hp = (in - (kq + g) * s1 - s2) / (1.0f + g * (kq + g)), bp = g * hp + s1, lp = g * bp + s2;
-        s1 = g * hp + bp; s2 = g * bp + lp;
-        const float env = std::min(1.0f, t * 200.0f) * (x > 0.7f ? (1.0f - x) / 0.3f : 1.0f) * std::max(0.0f, rel);
-        lvl = env;
-        return std::tanh((lp * 0.9f + bp * 0.8f) * 1.6f) * env * 0.7f;
+        /* the air: a hiss with every puff, a little leak while it's shut */
+        hissE *= 1.0f - 600.0f / sr;
+        hiss += ((r01(s) * 2.0f - 1.0f) - hiss) * 0.7f;
+        const float air = hiss * (hissE + (buzz ? 0.0f : 0.05f * pr));
+        /* the body: two resonances rung by the puffs; the air goes mostly through the upper one */
+        const float in1 = exc * gain, in2 = exc * gain * 0.6f + air * 2.0f;
+        const float y1 = a1 * y11 + a2 * y12 + b1 * in1;
+        y12 = y11; y11 = y1;
+        const float y2 = c1 * y21 + c2 * y22 + d1 * in2;
+        y22 = y21; y21 = y2;
+        float y = std::tanh((y1 + 0.7f * y2 + air * 0.15f) * drive) / drive;
+        /* through clothes: muffled */
+        lp1 += (y - lp1) * lpK;
+        lp2 += (lp1 - lp2) * lpK;
+        return lp2 * 2.2f;
     }
 };
 
@@ -311,7 +357,7 @@ static void startVoice(Engine::Impl &D, const Program &P, Voice &h, int note, fl
     h.age = ++D.clock;
     if (!legato || P.p[P_E1RETRIG]) h.e1.gateOn();
     if (!legato || P.p[P_E2RETRIG]) h.e2.gateOn();
-    if (P.p[P_FART] && (!legato || !h.fart.on)) h.fart.start(note, h.rng);
+    if (P.p[P_FART] && (!legato || !h.fart.on)) h.fart.start(note, h.rng, D.srOS * 0.5f);
     if (!legato) {
         h.gate = true;
         if (P.p[P_LDELAY] > 0) h.ldel = 0.0f;
