@@ -23,3 +23,11 @@
 
 ## Naechster Schritt
 Toms Rueckmeldung zum Panel einarbeiten.
+
+
+## Stand 15.12.2026, 14:45
+- Fertig: Arp TRIGGER EDIT, Velocity pro Step, TUNNEL (Mercury-artiger Hall, Rechtsklick TIME/TONE/SHIMMER), STOP-Knopf (Furz-Modus, P_FART), nur noch MONO (POLY/UNISON entfernt), Tooltips/Manual-Text aus dem Manual.
+- Hüllkurven: Minimum Attack 0,5 ms, Decay/Release 2 ms, RC-Kurven; Test 13 prüft den 303-tauglichen kurzen Decay.
+- Homepage-PR #152 (Karte + Manual) mit `hold`: erst nach dem ersten Release mergen.
+- PR #1: Labels `hold` + `mac`. Für den Release: `hold` entfernen, PR auf ready (CHANGES hat [major] → 1.0.0).
+- Altlast: leerer Release/Tag v0.0.0 aus dem Bootstrap (stört den Ablauf nicht, kann gelöscht werden).
