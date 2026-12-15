@@ -725,6 +725,124 @@ public:
     swtd::Found tip() const { swtd::Found f; f.label = tipLabel.isNotEmpty() ? tipLabel : text; return f; }
 };
 
+/* ------------------------------------------------------------------- the bus's destination sign --- */
+/* the name as a bus shows where it goes: amber dots in a black window, the line number in its own box. Now and then
+ * the driver's notices roll through ("BITTE NICHT MIT DEM FAHRER SPRECHEN" ...), then the name again */
+class DestSign : public juce::Component, private juce::Timer
+{
+public:
+    DestSign() { setInterceptsMouseClicks(false, false); startTimerHz(10); }
+    static constexpr int ROWS = 7;
+    static const juce::uint8 *glyph(juce::juce_wchar c)
+    {
+        static const juce::uint8 F[][7] = {
+            {0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11}, {0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E}, {0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E}, /* A B C */
+            {0x1E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1E}, {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F}, {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10}, /* D E F */
+            {0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F}, {0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11}, {0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E}, /* G H I */
+            {0x07, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0C}, {0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11}, {0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F}, /* J K L */
+            {0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11}, {0x11, 0x11, 0x19, 0x15, 0x13, 0x11, 0x11}, {0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E}, /* M N O */
+            {0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10}, {0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D}, {0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11}, /* P Q R */
+            {0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E}, {0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04}, {0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E}, /* S T U */
+            {0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04}, {0x11, 0x11, 0x11, 0x15, 0x15, 0x15, 0x0A}, {0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11}, /* V W X */
+            {0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04}, {0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F},                                           /* Y Z */
+            {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}, {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E}, {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F}, /* 0 1 2 */
+            {0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E}, {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02}, {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E}, /* 3 4 5 */
+            {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E}, {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08}, {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E}, /* 6 7 8 */
+            {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C},                                                                                         /* 9 */
+            {0x0A, 0x00, 0x0E, 0x11, 0x1F, 0x11, 0x11}, {0x0A, 0x00, 0x11, 0x11, 0x11, 0x11, 0x0E}, {0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C}, /* Ae Ue . */
+            {0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00}, {0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04}, {0, 0, 0, 0, 0, 0, 0}};                     /* - ! space */
+        if (c >= 'A' && c <= 'Z') return F[c - 'A'];
+        if (c >= '0' && c <= '9') return F[26 + (c - '0')];
+        if (c == 0xC4) return F[36];
+        if (c == 0xDC) return F[37];
+        if (c == '.') return F[38];
+        if (c == '-') return F[39];
+        if (c == '!') return F[40];
+        return F[41];
+    }
+    /* a text as columns of dots (5 wide, 1 apart) */
+    static std::vector<juce::uint8> columns(const juce::String &t)
+    {
+        std::vector<juce::uint8> cols;
+        for (auto c : t) {
+            auto *g = glyph(juce::CharacterFunctions::toUpperCase(c));
+            for (int x = 0; x < 5; x++) {
+                juce::uint8 col = 0;
+                for (int y = 0; y < ROWS; y++) if (g[y] & (0x10 >> x)) col |= (juce::uint8)(1 << y);
+                cols.push_back(col);
+            }
+            cols.push_back(0);
+        }
+        return cols;
+    }
+    void paint(juce::Graphics &g) override
+    {
+        using namespace juce;
+        auto r = getLocalBounds().toFloat();
+        const Colour amber(0xffffa51e);
+        /* the case: black, a hair of light on its rim; the line's box and the destination's */
+        g.setColour(Colour(0xff050505));
+        g.fillRoundedRectangle(r, 4.0f);
+        g.setColour(Colours::white.withAlpha(0.08f));
+        g.drawRoundedRectangle(r.reduced(0.5f), 4.0f, 1.0f);
+        const float pitch = (r.getHeight() - 10.0f) / (float)ROWS, dot = pitch * 0.72f;
+        auto lineBox = r.withWidth(pitch * 18.0f + 10.0f).reduced(5.0f);
+        auto dest = r.withTrimmedLeft(lineBox.getRight() + 6.0f).reduced(5.0f);
+        g.setColour(Colours::white.withAlpha(0.06f));
+        g.drawVerticalLine((int)lineBox.getRight() + 3, r.getY() + 5.0f, r.getBottom() - 5.0f);
+        auto field = [&](Rectangle<float> box, const std::vector<juce::uint8> &cols, int offset, bool centre) {
+            const int n = (int)(box.getWidth() / pitch);
+            int start = centre ? juce::jmax(0, (n - (int)cols.size()) / 2) : 0;
+            for (int x = 0; x < n; x++) {
+                int ci = x - start + offset;
+                juce::uint8 col = ci >= 0 && ci < (int)cols.size() ? cols[(size_t)ci] : 0;
+                for (int y = 0; y < ROWS; y++) {
+                    auto c = Point<float>(box.getX() + pitch * ((float)x + 0.5f), box.getY() + pitch * ((float)y + 0.5f));
+                    if (col & (1 << y)) {
+                        g.setColour(amber.withAlpha(0.22f));
+                        g.fillEllipse(Rectangle<float>(dot * 1.9f, dot * 1.9f).withCentre(c));
+                        g.setColour(amber.interpolatedWith(Colours::white, 0.25f));
+                        g.fillEllipse(Rectangle<float>(dot, dot).withCentre(c));
+                    } else {
+                        g.setColour(Colour(0xff1c1610));
+                        g.fillEllipse(Rectangle<float>(dot * 0.85f, dot * 0.85f).withCentre(c));
+                    }
+                }
+            }
+        };
+        field(lineBox, columns("101"), 0, true);
+        if (notice < 0)
+            field(dest, columns("GELENKBUSFAHRER"), 0, true);
+        else
+            field(dest, noticeCols, scroll - (int)(dest.getWidth() / pitch), false);
+        drawGlass(g, r.reduced(2.0f), 3.0f);
+    }
+
+private:
+    int notice = -1, scroll = 0, ticks = 0;
+    std::vector<juce::uint8> noticeCols;
+    void timerCallback() override
+    {
+        static const char *const N[] = {"BITTE NICHT MIT DEM FAHRER SPRECHEN", "F\xc3\x84HRT NICHT WEITER", "BITTE HINTEN EINSTEIGEN", "BETRIEBSFAHRT"};
+        if (notice < 0) {
+            if (++ticks > 180) {                                   /* (about every 18 s a notice) */
+                ticks = 0;
+                notice = juce::Random::getSystemRandom().nextInt(4);
+                noticeCols = columns(juce::String::fromUTF8(N[notice]));
+                scroll = 0;
+                startTimerHz(25);
+            }
+            return;
+        }
+        scroll++;
+        repaint();
+        if (scroll > (int)noticeCols.size() + 120) {                 /* rolled through: the name again */
+            notice = -1;
+            startTimerHz(10);
+        }
+    }
+};
+
 /* ======================================================================== the keyboard drawer === */
 /* the 32-key keyboard that snaps on under the synth: smoked, see-through acrylic; the keys play (velocity: how low
  * on the key), BEND springs back, MOD stays, OCT - / + shift it (-2..+2), HOLD keeps what is held */
@@ -1244,6 +1362,8 @@ void Panel::build()
         if (down) { shownParam = -1; message = {}; selStep = -1; shift = false; }
     });
 
+    /* the name: a bus's destination sign */
+    add<DestSign>()->setBounds(30, 18, 560, 44);
     /* the top band: KEYS, SAVE, EDIT, PHONE (the ? beside it) */
     auto band = [&](const char *t, float x, float w, std::function<void()> f) {
         auto *b = add<BandKey>(t, std::move(f));
@@ -1281,10 +1401,6 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         g.setColour(Colours::white.withAlpha(0.10f));
         g.drawHorizontalLine((int)band.getY() + 1, band.getX() + 14, band.getRight() - 14);
     }
-    /* the name */
-    g.setColour(PRINT);
-    g.setFont(font(Face::title, 30.0f));
-    g.drawText("GELENKBUSFAHRER", Rectangle<float>(40, 20, 520, 38), Justification::centredLeft);
 
     /* the body: charcoal, a fine texture, the lamp in it (the materials' powder coat) */
     auto body = Rectangle<float>(8, BODY_Y, (float)W - 16, (float)H - BODY_Y - 6);
@@ -1317,9 +1433,9 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
     g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.18f), 0, LOW_Y + 1, Colours::transparentBlack, 0, LOW_Y + 14, false));
     g.fillRect(Rectangle<float>(body.getX() + 6, LOW_Y + 1, body.getWidth() - 12, 13));
 
-    auto print = [&](const String &t, float cx, float y, float size, float w = 90.0f, Justification j = Justification::centred, float alpha = 0.92f) {
+    auto print = [&](const String &t, float cx, float y, float size, float w = 90.0f, Justification j = Justification::centred, float alpha = 0.92f, bool bold = false) {
         g.setColour(PRINT.withAlpha(alpha));
-        g.setFont(font(Face::label, size));
+        g.setFont(font(bold ? Face::title : Face::label, size));
         g.drawFittedText(t, Rectangle<float>(cx - w * 0.5f, y, w, size * 1.4f).toNearestInt(), j, 1, 0.82f);
     };
     auto box = [&](const String &t, float x0, float x1, float y) {   /* a printed frame with its name: a group of keys */
@@ -1365,17 +1481,19 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
             g.drawLine(f.x - 22.0f, y, f.x - (end ? 10.0f : 12.0f), y, 1.0f);
             g.drawLine(f.x + (end ? 10.0f : 12.0f), y, f.x + 22.0f, y, 1.0f);
         }
-        print(f.top, f.x, LAB_Y, 11.0f, 64.0f);
-        if (f.bottom) print(f.bottom, f.x, SUB_Y, 11.0f, 64.0f, Justification::centred, 0.75f);
+        float room = 80.0f;   /* (as wide as the neighbours leave it) */
+        for (auto &o : FADERS) if (&o != &f && std::abs(o.x - f.x) < 200.0f) room = juce::jmin(room, std::abs(o.x - f.x) - 2.0f);
+        print(f.top, f.x, LAB_Y - 3.0f, 13.0f, room, Justification::centred, 1.0f, true);
+        if (f.bottom) print(f.bottom, f.x, SUB_Y, 13.0f, room, Justification::centred, 0.9f, true);
     }
     /* the switches: their positions' names above, with a line to each; the dots beside */
     for (auto &s : SWITCHES) {
         const int n = (int)s.vals.size();
         auto b = Switch::boundsAt(s.x, s.y, n);
         for (int i = 0; i < n; i++) {
-            float y = LAB_Y + 2.0f + 14.0f * (float)i;
+            float y = LAB_Y + 1.0f + 15.0f * (float)i;
             float py = b.getCentreY() + ((float)i - 0.5f * (float)(n - 1)) * Switch::STEP;
-            print(s.names[(size_t)i], s.x - 14.0f, y, 10.5f, 48.0f, Justification::centredRight, 0.85f);
+            print(s.names[(size_t)i], s.x - 14.0f, y - 1.0f, 12.0f, 52.0f, Justification::centredRight, 0.95f, true);
             g.setColour(PRINT.withAlpha(0.45f));
             g.drawLine(s.x + 12.0f, y + 7.0f, s.x + 20.0f, y + 7.0f, 0.8f);
             g.setColour(PRINT.withAlpha(0.8f));
@@ -1383,8 +1501,8 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         }
     }
     print("MODE", 46, LAB_Y - 0.0f - 14.0f, 10.5f, 60.0f, Justification::centred, 0.7f);
-    print("SPEED", 118, 248, 11.0f);
-    print("WAVEFORM", 212, LAB_Y, 11.0f);
+    print("SPEED", 118, 248, 13.0f, 90.0f, Justification::centred, 1.0f, true);
+    print("WAVEFORM", 212, LAB_Y - 3.0f, 13.0f, 100.0f, Justification::centred, 1.0f, true);
     {   /* the waveform switch-knob's positions */
         const char *wn[6] = {"TRI", "SQR", "SAW", "SIN", "RND", "NOISE"};
         for (int i = 0; i < 6; i++) {
@@ -1392,7 +1510,7 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
             print(wn[i], 212 + rr * std::sin(a), 214 - rr * std::cos(a) - 7.0f, 9.5f, 40.0f, Justification::centred, 0.85f);
         }
     }
-    print("RANGE", 482, LAB_Y, 11.0f);
+    print("RANGE", 482, LAB_Y - 3.0f, 13.0f, 90.0f, Justification::centred, 1.0f, true);
     {
         const char *rn[4] = {"16'", "8'", "4'", "2'"};
         for (int i = 0; i < 4; i++) {
@@ -1405,8 +1523,8 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
     print("SUB RANGE", 756, LAB_Y - 14.0f, 10.5f, 80.0f, Justification::centred, 0.7f);
 
     /* the lower row */
-    print("VOLUME", VOLX, 480, 11.5f);
-    print("TEMPO", TEMPOX, 478, 11.5f);
+    print("VOLUME", VOLX, 478, 13.0f, 90.0f, Justification::centred, 1.0f, true);
+    print("TEMPO", TEMPOX, 476, 13.0f, 90.0f, Justification::centred, 1.0f, true);
     box("SAVE", XT[1] - 20, XT[1] + 20, 416);
     box("CLEAR", XT[3] - 20, XT[3] + 20, 416);
     print("SHIFT +", 0.5f * (XT[0] + XT[1]) - 20.0f, 409, 9.5f, 50.0f, Justification::centred, 0.55f);
@@ -1420,7 +1538,7 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         box("OCTAVES", XSTEP0 + 6 * STEPW - 18, XSTEP0 + 8 * STEPW + 18, 506);
         box("RATE", XSTEP0 + 10 * STEPW - 18, XSTEP0 + 15 * STEPW + 18, 506);
     }
-    print("VALUE", 1694, 482, 11.5f);
+    print("VALUE", 1694, 480, 13.0f, 90.0f, Justification::centred, 1.0f, true);
     /* the maker's tag: a worn sticker bottom right */
     {
         Graphics::ScopedSaveState ss(g);
