@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.1
 - LFO NOISE: one analog noise source for the mixer and the modulator, as on the classic; the mod wheel takes the noise too
 - A Ko-fi button beside the ?
 - ARP + HOLD: a chord stays whole after you let go of the keys (it played only the last note)
