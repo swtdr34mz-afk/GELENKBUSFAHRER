@@ -36,6 +36,8 @@ public:
     const Program &program() const { return prog; }
     void setParam(int p, int v);
     void setStep(int i, int v);
+    void setStepVel(int i, int v);
+    void setArpTrig(int mask) { prog.arpTrig = (uint16_t)mask; }
     void setVcm(float amount);
     void setFinish(bool on) { finishOn = on; }
     void setMpe(bool) {}

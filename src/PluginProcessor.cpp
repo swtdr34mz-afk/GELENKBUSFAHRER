@@ -72,6 +72,7 @@ void GelenkbusfahrerProcessor::setupRemote()
     remote.addParam("r1", "Release", "ENV");
     remote.addParam("lrate", "LFO Rate", "PERFORM");
     remote.addParam("drive", "Drive", "PERFORM");
+    remote.addParam("hall", "Hall", "PERFORM");
     remote.addParam("mvol", "Volume", "PERFORM");
     remote.addAction("run", "Run", "PERFORM", [this] { command(C_BUTTON, gb::Engine::B_RUN); }, swtd::remote::Kind::pad);
     remote.addAction("panic", "Panic", "PERFORM", [this] { command(C_PANIC); }, swtd::remote::Kind::pad);
@@ -113,7 +114,8 @@ void GelenkbusfahrerProcessor::applyProgram(const Program &p, bool toHost)
         pending = p;
         live = p;
     }
-    for (int i = 0; i < NSTEP; i++) stepMirror[i].store(p.step[i]);
+    for (int i = 0; i < NSTEP; i++) { stepMirror[i].store(p.step[i]); velMirror[i].store(p.vel[i]); }
+    arpTrigMirror.store(p.arpTrig);
     if (toHost)
         for (int i = 0; i < NPARAM; i++)
             params[i]->setValueNotifyingHost(params[i]->convertTo0to1((float)p.p[i]));
@@ -165,8 +167,11 @@ Program GelenkbusfahrerProcessor::currentProgram() const
     }
     for (int i = 0; i < NPARAM; i++)
         p.p[i] = (int16_t)value(i);
-    for (int i = 0; i < NSTEP; i++)
+    for (int i = 0; i < NSTEP; i++) {
         p.step[i] = (int8_t)stepMirror[i].load();
+        p.vel[i] = (int8_t)velMirror[i].load();
+    }
+    p.arpTrig = (uint16_t)arpTrigMirror.load();
     return p;
 }
 
@@ -179,9 +184,9 @@ bool GelenkbusfahrerProcessor::edited() const
         if (value(i) != s.p[i])
             return true;
     for (int i = 0; i < NSTEP; i++)
-        if (stepMirror[i].load() != s.step[i])
+        if (stepMirror[i].load() != s.step[i] || velMirror[i].load() != s.vel[i])
             return true;
-    return false;
+    return arpTrigMirror.load() != (int)s.arpTrig;
 }
 
 void GelenkbusfahrerProcessor::setCompare(bool on)
@@ -209,6 +214,10 @@ void GelenkbusfahrerProcessor::programToXml(const Program &p, juce::XmlElement &
     juce::StringArray s;
     for (int i = 0; i < NSTEP; i++) s.add(juce::String((int)p.step[i]));
     x.setAttribute("seq", s.joinIntoString(","));
+    juce::StringArray v;
+    for (int i = 0; i < NSTEP; i++) v.add(juce::String((int)p.vel[i]));
+    x.setAttribute("vel", v.joinIntoString(","));
+    x.setAttribute("arptrig", (int)p.arpTrig);
 }
 
 bool GelenkbusfahrerProcessor::programFromXml(const juce::XmlElement &x, Program &p)
@@ -222,6 +231,11 @@ bool GelenkbusfahrerProcessor::programFromXml(const juce::XmlElement &x, Program
         for (int i = 0; i < NSTEP; i++)
             p.step[i] = (int8_t)(i < s.size() ? juce::jlimit(-2, 127, s[i].getIntValue()) : ST_REST);
     }
+    if (x.hasAttribute("vel")) {
+        auto s = juce::StringArray::fromTokens(x.getStringAttribute("vel"), ",", "");
+        for (int i = 0; i < NSTEP && i < s.size(); i++) p.vel[i] = (int8_t)juce::jlimit(1, 127, s[i].getIntValue());
+    }
+    p.arpTrig = (uint16_t)(x.getIntAttribute("arptrig", 0xFFFF) & 0xFFFF);
     return true;
 }
 
@@ -393,6 +407,8 @@ void GelenkbusfahrerProcessor::processBlock(juce::AudioBuffer<float> &buffer, ju
             case C_TRIG_UP: engine.trig(c.v, false); break;
             case C_BUTTON: engine.button(c.v); break;
             case C_STEP: engine.setStep(c.v >> 8, (c.v & 255) - 128); break;
+            case C_STEPVEL: engine.setStepVel(c.v >> 8, c.v & 255); break;
+            case C_ARPTRIG: engine.setArpTrig(c.v); break;
             case C_PANIC: engine.panic(); break;
             default: break;
             }

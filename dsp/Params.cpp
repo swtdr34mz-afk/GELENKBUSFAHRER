@@ -79,6 +79,10 @@ const ParamDef PARAMS[NPARAM] = {
     {"tempo", "Tempo", 40, 240, 120, K_NUM, nullptr},
     {"mtune", "Master Tune", -500, 500, 0, K_BIPOLAR, nullptr},
     KN("mvol", "Volume", 720),
+    KN("hall", "Hall", 0),
+    KN("halltime", "Hall Time", 550),
+    KN("halltone", "Hall Tone", 400),
+    KN("hallshim", "Hall Shimmer", 0),
 };
 
 void paramText(int p, int v, char *out, int n)
@@ -100,10 +104,42 @@ void paramText(int p, int v, char *out, int n)
     else if (p == P_GATELEN) std::snprintf(out, (size_t)n, "%d %%", 5 + v * 95 / 1000);
 }
 
+/* the printed names, as the manual's rows (the tooltips are looked up by them) */
 std::string tipName(int p)
 {
-    if (p < 0 || p >= NPARAM) return {};
-    return PARAMS[p].name;
+    switch (p) {
+    case P_PORTA: return "GLIDE MODE";
+    case P_GLIDE: return "GLIDE SPEED";
+    case P_HALL: return "GLIDE HALL";
+    case P_VOICES: return "GLIDE VOICES";
+    case P_LWAVE: return "MODULATOR WAVEFORM";
+    case P_LRATE: return "MODULATOR LFO RATE";
+    case P_LDELAY: return "MODULATOR DELAY";
+    case P_AUDIORATE: case P_LSYNC: return "MODULATOR AUDIO RATE";
+    case P_RANGE: return "VCO RANGE";
+    case P_VMOD: return "VCO PITCH MOD LFO";
+    case P_VENV: return "VCO PITCH MOD ENV 1";
+    case P_PWM: return "VCO PWM MOD";
+    case P_PWMSRC: return "VCO PWM SOURCE";
+    case P_SUBTYPE: return "SOURCE MIXER SUB RANGE";
+    case P_SUB: case P_PULSE: case P_SAW: case P_TRI: case P_NOISE: return "SOURCE MIXER SUB, PULSE, SAW, TRI, NOISE";
+    case P_DRIVE: return "SOURCE MIXER DRIVE";
+    case P_CUT: return "VCF FREQ";
+    case P_RES: return "VCF RES";
+    case P_FENV: return "VCF ENV 1";
+    case P_FMOD: return "VCF LFO";
+    case P_TRACK: return "VCF KYBD";
+    case P_A1: case P_A2: return "ENV 1 ENV 2 ATTACK";
+    case P_D1: case P_D2: return "ENV 1 ENV 2 DECAY";
+    case P_S1: case P_S2: return "ENV 1 ENV 2 SUSTAIN";
+    case P_R1: case P_R2: return "ENV 1 ENV 2 RELEASE";
+    case P_VMODE: return "VCA ENV 2";
+    case P_MODE: return "ARP SEQ SEQ";
+    case P_HOLD: return "ARP SEQ HOLD";
+    case P_TEMPO: case P_INTCLOCK: return "ARP SEQ TEMPO, INT";
+    case P_MVOL: return "VOLUME";
+    default: return (p >= 0 && p < NPARAM) ? PARAMS[p].name : "";
+    }
 }
 
 void programInit(Program &p)
@@ -114,5 +150,7 @@ void programInit(Program &p)
     /* a sequence to start from: a classic sixteenth bass line round C3 */
     static const int8_t first[16] = {48, 48, 60, 48, ST_REST, 48, 58, 48, 51, 48, 60, ST_TIE, 48, 55, 48, 58};
     for (int i = 0; i < NSTEP; i++) p.step[i] = i < 16 ? first[i] : ST_REST;
+    for (int i = 0; i < NSTEP; i++) p.vel[i] = (int8_t)(i % 4 == 0 ? 112 : 96);
+    p.arpTrig = 0xFFFF;
 }
 } // namespace gb

@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (GELENKBUSFAHRER) */
 #include "Engine.h"
 #include "Finish.h"
+#include "Space.h"
 #include "swtd_vcm.h"
 #include <algorithm>
 #include <cstring>
@@ -142,6 +143,7 @@ struct Engine::Impl {
     Voice v[NVOICE];
     swtd_vcm_card_t vcm[NVOICE];
     Finish finish;
+    Space space;
     uint32_t clock = 0;
     /* the keys: held (in the order played), under the sustain pedal */
     int held[16] = {}, nHeld = 0;
@@ -161,12 +163,14 @@ struct Engine::Impl {
     bool wasRunning = false;
     double freePos = 0.0;
     long lastStep = -1;
-    int stepIdx = -1, playing = -1;
+    int stepIdx = -1, playing = -1, arpStep = 0;
     bool trigBtn = false;
     int chgI[32] = {}, chgV[32] = {}, nChg = 0;
     double hostPpq = 0.0, hostBpm = 120.0;
     bool hostPlaying = false;
     float clockPh = 0.0f, srOS = 88200.0f;
+    /* the controls, eased (12 ms, two stages for the cutoff): a host's block-rate automation and a fader's steps glide, no zipper */
+    float sCut[2] = {-1.0f, 0.0f}, sRes = 0.0f, sDrive = 0.0f, sLv[5] = {};
     int quiet = 0;
     uint32_t rng = 12345u;
     float dcX[2] = {}, dcY[2] = {}, lim = 1.0f, hfLp[2] = {}, hfEnv = 0.0f, meter = 0.0f;
@@ -186,6 +190,7 @@ void Engine::prepare(double s)
     sr = (float)s;
     d->srOS = sr * (float)OS;
     d->finish.prepare(s);
+    d->space.prepare(sr);
     panic();
 }
 
@@ -209,6 +214,10 @@ void Engine::setParam(int p, int v)
 void Engine::setStep(int i, int v)
 {
     if (i >= 0 && i < NSTEP) prog.step[i] = (int8_t)v;
+}
+void Engine::setStepVel(int i, int v)
+{
+    if (i >= 0 && i < NSTEP) prog.vel[i] = (int8_t)std::clamp(v, 1, 127);
 }
 
 int Engine::takeStepChange(int &value)
@@ -455,6 +464,7 @@ void Engine::panic()
     d->lim = 1.0f;
     d->hfEnv = 0.0f;
     d->finish.clear();
+    d->space.clear();
     for (int c = 0; c < 2; c++) d->dcX[c] = d->dcY[c] = d->hfLp[c] = 0.0f;
 }
 
@@ -528,7 +538,7 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
     clockShow = (P.p[P_MODE] != MD_OFF || P.p[P_LSYNC]) && D.clockPh < 0.2f;
     keysShow = D.nHeld;
 
-    bool anySound = vmode == VM_DRONE || vmode == VM_CYCLE || clockActive(D, P);
+    bool anySound = vmode == VM_DRONE || vmode == VM_CYCLE || clockActive(D, P) || D.space.tail() > 1e-5f;
     for (int i = 0; i < NVOICE; i++) anySound |= D.v[i].sounding();
     if (!anySound && D.quiet > (int)sr) {
         std::fill(L, L + n, 0.0f);
@@ -551,7 +561,7 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
         const int m = std::min(BLOCK, n - at);
         /* ---- the clock: the arpeggio's and the sequence's steps */
         const bool running = clockActive(D, P);
-        if (running && !D.wasRunning) { D.freePos = 0.0; D.lastStep = -1; D.arpI = -1; D.arpDir = 1; D.stepIdx = -1; }
+        if (running && !D.wasRunning) { D.freePos = 0.0; D.lastStep = -1; D.arpI = -1; D.arpDir = 1; D.stepIdx = -1; D.arpStep = 0; }
         if (!running && D.wasRunning && D.playing >= 0) {
             if (P.p[P_MODE] != MD_OFF || D.nHeld == 0) lineOff(D);
             D.playing = -1;
@@ -566,13 +576,18 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
             if (st != D.lastStep) {
                 D.lastStep = st;
                 if (P.p[P_MODE] == MD_ARP) {
-                    int note = arpNext(D, P);
-                    if (note >= 0) { if (D.playing >= 0) lineOff(D); clockNote(D, P, note, 0.85f); }
+                    /* TRIGGER EDIT: a sixteenth off is a rest (the arpeggio waits, its order goes on at the next) */
+                    const int t = D.arpStep++ & 15;
+                    if (!((P.arpTrig >> t) & 1u)) { if (D.playing >= 0) { lineOff(D); D.playing = -1; } }
+                    else {
+                        int note = arpNext(D, P);
+                        if (note >= 0) { if (D.playing >= 0) lineOff(D); clockNote(D, P, note, t % 4 == 0 ? 0.95f : 0.82f); }
+                    }
                 } else {
                     D.stepIdx = clockFree ? (D.stepIdx + 1) % seqLen : (int)(((st % seqLen) + seqLen) % seqLen);
                     const int v = P.step[D.stepIdx];
                     if (v == ST_REST) { if (D.playing >= 0) { lineOff(D); D.playing = -1; } }
-                    else if (v != ST_TIE) { if (D.playing >= 0) lineOff(D); clockNote(D, P, v + D.transpose, D.stepIdx % 4 == 0 ? 0.95f : 0.8f); }
+                    else if (v != ST_TIE) { if (D.playing >= 0) lineOff(D); clockNote(D, P, v + D.transpose, (float)std::clamp((int)P.vel[D.stepIdx], 1, 127) / 127.0f); }
                 }
             }
             if (D.playing >= 0 && frac >= gateLen && D.v[0].gate) {
@@ -614,19 +629,27 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
         const int subT = P.p[P_SUBTYPE];
         const int range = P.p[P_RANGE];
         const float rangeSemi = range == RG_16 ? -12.0f : range == RG_8 ? 0.0f : range == RG_4 ? 12.0f : 24.0f;
-        const float drive = knob(P, P_DRIVE);
-        const float driveG = 1.0f + drive * drive * 6.0f, driveC = 1.0f / (1.0f + drive * 1.8f);
+        const float sk = 1.0f - std::exp(-1.0f / (0.012f * sr));
         const float mv = knob(P, P_MVOL), mg = mv * mv * 1.3f * (nv > 1 ? 0.55f : 1.0f);
         const float vmod = knob(P, P_VMOD), venv = knob(P, P_VENV), pwm = knob(P, P_PWM), fenv = knob(P, P_FENV), fmod = knob(P, P_FMOD);
         const int psrc = P.p[P_PWMSRC];
-        const float res = knob(P, P_RES), track = knob(P, P_TRACK);
-        const float kRes = 4.1f * std::pow(res / 0.82f, 1.2f);
-        const float comp = 1.0f + 0.3f * std::min(kRes, 4.4f);               /* (only part of the bass made up: the thinning stays) */
-        const float cut0 = 15.5f + knob(P, P_CUT) * 120.0f;
+        const float track = knob(P, P_TRACK);
+        const float tgCut = knob(P, P_CUT), tgRes = knob(P, P_RES), tgDrive = knob(P, P_DRIVE);
+        const float tgLv[5] = {lvP, lvS, lvT, lvB, lvN};
+        if (D.sCut[0] < 0.0f) { D.sCut[0] = D.sCut[1] = tgCut; D.sRes = tgRes; D.sDrive = tgDrive; for (int k = 0; k < 5; k++) D.sLv[k] = tgLv[k]; }
         const float modLfo = knob(P, P_MODLFO), bvcf = knob(P, P_BVCF);
 
         for (int s = 0; s < m; s++) {
             const int si = at + s;
+            D.sCut[0] += (tgCut - D.sCut[0]) * sk;
+            D.sCut[1] += (D.sCut[0] - D.sCut[1]) * sk;
+            D.sRes += (tgRes - D.sRes) * sk;
+            D.sDrive += (tgDrive - D.sDrive) * sk;
+            for (int k = 0; k < 5; k++) D.sLv[k] += (tgLv[k] - D.sLv[k]) * sk;
+            const float kRes = 4.1f * std::pow(D.sRes / 0.82f, 1.2f);
+            const float comp = 1.0f + 0.3f * std::min(kRes, 4.4f);   /* (only part of the bass made up: the thinning stays) */
+            const float cut0 = 15.5f + D.sCut[1] * 120.0f;
+            const float driveG = 1.0f + D.sDrive * D.sDrive * 6.0f, driveC = 1.0f / (1.0f + D.sDrive * 1.8f);
             /* -- the LFO: triangle, square, random (sample and hold), noise - the noise raw, at the full rate (the
                classic's: a rough, breathing grain on whatever it moves), saw, sine */
             bool wrap = false;
@@ -702,7 +725,7 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
                     }
                     h.vco.tick(clampf(incK, 1e-6f, 0.45f), pw, subT, sw, pl, tr, sb);
                     h.nlp += (rndF(h.rng) - h.nlp) * 0.6f;
-                    float x = pl * lvP * 0.75f + sw * lvS * 0.85f + tr * lvT * 0.9f + sb * lvB * 0.8f + h.nlp * lvN * 0.9f;
+                    float x = pl * D.sLv[0] * 0.75f + sw * D.sLv[1] * 0.85f + tr * D.sLv[2] * 0.9f + sb * D.sLv[3] * 0.8f + h.nlp * D.sLv[4] * 0.9f;
                     x *= driveG;
                     const float fc = clampf(fastHz(cutK), 10.0f, D.srOS * 0.36f);
                     const float g = tanW(PI * fc / D.srOS), G = g / (1.0f + g);
@@ -730,6 +753,7 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
     stepShow = D.rec ? D.recPos : (runShow && P.p[P_MODE] == MD_SEQ ? D.stepIdx : -1);
     recNShow = D.recN;
 
+    D.space.process(L, R, n, knob(P, P_HALL), knob(P, P_HALLTIME), knob(P, P_HALLTONE), knob(P, P_HALLSHIM));
     if (finishOn) {
         int keys = 0, low = 128;
         for (int i = 0; i < nv; i++) if (D.v[i].gate) { keys++; low = std::min(low, D.v[i].note); }

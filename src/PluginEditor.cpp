@@ -318,6 +318,7 @@ public:
     void mouseDown(const juce::MouseEvent &e) override
     {
         rightClick = e.mods.isPopupMenu();
+        if (rightClick && onRightClick) { onRightClick(); return; }
         if (p >= 0 && hostMenu(*this, e, panel.proc.param(p))) return;
         if (rightClick) return;
         startY = e.position.y;
@@ -373,6 +374,7 @@ public:
         return f;
     }
     std::function<void(int)> onStep;
+    std::function<void()> onRightClick;   /* (instead of the host's menu: its own, which offers the host's too) */
     const int p;
 
 private:
@@ -497,13 +499,15 @@ class StepKey : public juce::Component, public Panel::Live
 public:
     StepKey(Panel &pn, int k) : panel(pn), key(k) {}
     int step() const { return panel.page * 16 + key; }
-    bool functionMode() const { return panel.shift || panel.proc.value(P_MODE) == MD_ARP; }
+    bool functionMode() const { return panel.shift; }
+    bool trigMode() const { return !panel.shift && panel.proc.value(P_MODE) == MD_ARP; }
     float level(bool &green) const
     {
         green = false;
         auto &P = panel.proc;
+        if (trigMode()) return (P.arpTrigMirror.load() >> key) & 1 ? 0.9f : 0.06f;
         if (functionMode()) {
-            if (panel.shift && key < 4) return key == panel.page ? 1.0f : 0.15f;
+            if (panel.proc.value(P_MODE) != MD_ARP && key < 4) return key == panel.page ? 1.0f : 0.15f;
             if (key < 5) return P.value(P_ARPMODE) == key ? 1.0f : 0.12f;
             if (key >= 6 && key <= 8) return P.value(P_ARPOCT) == key - 5 ? 1.0f : 0.12f;
             if (key >= 10) return P.value(P_RATE) == key - 10 ? 1.0f : 0.12f;
@@ -512,7 +516,7 @@ public:
         const int s = step(), v = P.stepMirror[s].load(), len = P.value(P_SEQLEN);
         green = s == P.stepNow.load();
         if (s >= len) return 0.0f;
-        return v >= 0 ? 0.85f : v == ST_TIE ? 0.4f : 0.08f;
+        return v >= 0 ? 0.35f + 0.6f * (float)P.velMirror[s].load() / 127.0f : v == ST_TIE ? 0.4f : 0.08f;   /* (a soft step: dimmer) */
     }
     void paint(juce::Graphics &g) override
     {
@@ -546,8 +550,13 @@ public:
     void mouseDown(const juce::MouseEvent &e) override
     {
         auto &P = panel.proc;
+        if (trigMode() && !e.mods.isPopupMenu()) {
+            P.setArpTrig(P.arpTrigMirror.load() ^ (1 << key));
+            panel.say("TRIGGER " + juce::String(key + 1) + ((P.arpTrigMirror.load() >> key) & 1 ? "  ON" : "  OFF"));
+            return;
+        }
         if (functionMode() && !e.mods.isPopupMenu()) {
-            if (panel.shift && key < 4) { panel.page = key; panel.say("PAGE " + juce::String(key + 1) + " / 4"); return; }
+            if (P.value(P_MODE) != MD_ARP && key < 4) { panel.page = key; panel.say("PAGE " + juce::String(key + 1) + " / 4"); return; }
             if (key < 5) { P.setValue(P_ARPMODE, key); panel.touch(P_ARPMODE); }
             else if (key >= 6 && key <= 8) { P.setValue(P_ARPOCT, key - 5); panel.touch(P_ARPOCT); }
             else if (key >= 10) { P.setValue(P_RATE, key - 10); panel.touch(P_RATE); }
@@ -557,30 +566,46 @@ public:
         panel.selStep = s;
         if (e.mods.isPopupMenu()) { menu(s); return; }
         startY = e.position.y;
+        startX = e.position.x;
         int v = P.stepMirror[s].load();
         startV = v >= 0 ? v : 48;
+        startVel = P.velMirror[s].load();
         show(s);
     }
     void mouseDrag(const juce::MouseEvent &e) override
     {
-        if (functionMode() || e.mods.isPopupMenu()) return;
+        if (functionMode() || trigMode() || e.mods.isPopupMenu()) return;
         const int s = step();
-        int v = juce::jlimit(0, 127, startV + (int)std::lround((startY - e.position.y) / 6.0f));
+        const float dx = e.position.x - startX, dy = startY - e.position.y;
+        if (std::abs(dx) > std::abs(dy) + 4.0f || velDrag) {   /* (sideways: the step's velocity) */
+            velDrag = true;
+            int vv = juce::jlimit(1, 127, startVel + (int)std::lround(dx / 1.5f));
+            if (vv != panel.proc.velMirror[s].load()) { panel.proc.setStepVel(s, vv); panel.say("STEP " + juce::String(s + 1) + "  VEL " + juce::String(vv)); }
+            return;
+        }
+        int v = juce::jlimit(0, 127, startV + (int)std::lround(dy / 6.0f));
         if (v != panel.proc.stepMirror[s].load()) { panel.proc.setStep(s, v); show(s); }
     }
+    void mouseUp(const juce::MouseEvent &) override { velDrag = false; }
     void mouseDoubleClick(const juce::MouseEvent &e) override
     {
-        if (functionMode() || e.mods.isPopupMenu()) return;
+        if (functionMode() || trigMode() || e.mods.isPopupMenu()) return;
         const int s = step();
         panel.proc.setStep(s, panel.proc.stepMirror[s].load() >= 0 ? ST_REST : 48);
         show(s);
     }
-    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
+    void mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &w) override
     {
-        if (functionMode()) return;
+        if (functionMode() || trigMode()) return;
         int dir = w.deltaY > 0 ? 1 : w.deltaY < 0 ? -1 : 0;
         if (!dir) return;
         const int s = step();
+        if (e.mods.isAltDown() || e.mods.isCtrlDown()) {   /* (with ALT / CTRL: the velocity) */
+            int vv = juce::jlimit(1, 127, panel.proc.velMirror[s].load() + dir * 4);
+            panel.proc.setStepVel(s, vv);
+            panel.say("STEP " + juce::String(s + 1) + "  VEL " + juce::String(vv));
+            return;
+        }
         int v = panel.proc.stepMirror[s].load();
         panel.proc.setStep(s, juce::jlimit(0, 127, (v >= 0 ? v : 47) + dir));
         panel.selStep = s;
@@ -595,15 +620,16 @@ public:
     swtd::Found tip() const
     {
         swtd::Found f;
-        f.label = functionMode() ? juce::String(key < 5 ? "ARP ORDER" : key < 10 ? "ARP OCTAVES" : "CLOCK RATE") : "STEP " + juce::String(step() + 1);
+        f.label = trigMode() ? "ARP TRIGGER " + juce::String(key + 1) : functionMode() ? juce::String(key < 5 ? "ARP ORDER" : key < 10 ? "ARP OCTAVES" : "CLOCK RATE") : "STEP " + juce::String(step() + 1);
         return f;
     }
 
 private:
     Panel &panel;
     const int key;
-    int shown = -1, startV = 48;
-    float startY = 0.0f;
+    int shown = -1, startV = 48, startVel = 100;
+    float startY = 0.0f, startX = 0.0f;
+    bool velDrag = false;
     void show(int s) { panel.say("STEP " + juce::String(s + 1) + "  " + stepText(panel.proc.stepMirror[s].load())); }
     void menu(int s)
     {
@@ -1322,6 +1348,35 @@ void Panel::build()
 
     /* GLIDE, MODULATOR, VCO */
     knob(P_GLIDE, 118, 200, 46);
+    /* HALL: the knob sets how much; a right click its TIME, TONE and SHIMMER (and the host's menu, MIDI learn) */
+    auto *hk = knob(P_HALL, 118, 280, 40);
+    hk->onRightClick = [this, hk] {
+        juce::PopupMenu m, mt, mo, ms;
+        auto &P = proc;
+        auto pick = [&](juce::PopupMenu &sub, int base, int param, std::initializer_list<std::pair<const char *, int>> items) {
+            int k = 0;
+            for (auto &it : items) { sub.addItem(base + k, it.first, true, std::abs(P.value(param) - it.second) < 60); k++; }
+        };
+        pick(mt, 100, P_HALLTIME, {{"Short (2 s)", 0}, {"Medium", 350}, {"Long", 550}, {"Huge", 780}, {"Endless", 1000}});
+        pick(mo, 200, P_HALLTONE, {{"Dark", 0}, {"Warm", 400}, {"Bright", 750}, {"Shiny", 1000}});
+        pick(ms, 300, P_HALLSHIM, {{"Off", 0}, {"Soft", 350}, {"Full", 700}, {"Choir", 1000}});
+        m.addSectionHeader("HALL");
+        m.addSubMenu("Time", mt);
+        m.addSubMenu("Tone", mo);
+        m.addSubMenu("Shimmer", ms);
+        m.addSeparator();
+        m.addItem(1, "MIDI Learn / host menu...");
+        juce::Component::SafePointer<Panel> self(this);
+        juce::Component::SafePointer<Knob> kn(hk);
+        m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(hk), [self, kn](int r) {
+            if (!self) return;
+            static const int T[5] = {0, 350, 550, 780, 1000}, O[4] = {0, 400, 750, 1000}, S[4] = {0, 350, 700, 1000};
+            if (r == 1 && kn) swtd::MidiLearn::showMenuFor(*kn, self->proc.param(P_HALL));
+            else if (r >= 100 && r < 105) { self->proc.setValue(P_HALLTIME, T[r - 100]); self->touch(P_HALLTIME); }
+            else if (r >= 200 && r < 204) { self->proc.setValue(P_HALLTONE, O[r - 200]); self->touch(P_HALLTONE); }
+            else if (r >= 300 && r < 304) { self->proc.setValue(P_HALLSHIM, S[r - 300]); self->touch(P_HALLSHIM); }
+        });
+    };
     knob(P_LWAVE, 212, 214, 50, A_WAVE);
     key(juce::Rectangle<float>(76, 30).withCentre({212, 304}), "AUDIO RATE", Key::NONE,
         [this](bool down) {
@@ -1333,7 +1388,7 @@ void Panel::build()
         },
         [this] { return proc.value(P_AUDIORATE) || proc.value(P_LSYNC) ? 1.0f : 0.0f; })->tipLabel = "AUDIO RATE (SHIFT: CLOCK SYNC)";
     /* VOICES: MONO, POLY 6, UNISON 6 (the key shows which) */
-    auto *vk = key(juce::Rectangle<float>(84, 30).withCentre({100, 330}), "MONO", Key::NONE,
+    auto *vk = key(juce::Rectangle<float>(84, 28).withCentre({100, 340}), "MONO", Key::NONE,
         [this](bool down) { if (down) { proc.setValue(P_VOICES, (proc.value(P_VOICES) + 1) % NVOICEMODE); touch(P_VOICES); } },
         [this] { return proc.value(P_VOICES) != VO_MONO ? 1.0f : 0.0f; });
     vk->tipLabel = "VOICES";
@@ -1378,7 +1433,12 @@ void Panel::build()
     auto *val = knob(-1, 1694, 444, 56);
     val->onStep = [this](int s) {
         const double now = juce::Time::getMillisecondCounterHiRes();
-        if (shownParam >= 0 && now - shownAt < 4000.0) {
+        if (selStep >= 0 && now - messageAt < 4000.0 && message.startsWith("STEP")) {
+            if (shift) proc.setStepVel(selStep, proc.velMirror[selStep].load() + s * 4);
+            else proc.setStep(selStep, juce::jlimit(0, 127, (proc.stepMirror[selStep].load() >= 0 ? proc.stepMirror[selStep].load() : 47) + s));
+            const int v = proc.stepMirror[selStep].load();
+            say("STEP " + juce::String(selStep + 1) + "  " + StepKey::stepText(v) + (shift ? "  VEL " + juce::String(proc.velMirror[selStep].load()) : juce::String()));
+        } else if (shownParam >= 0 && now - shownAt < 4000.0) {
             const int range = PARAMS[shownParam].hi - PARAMS[shownParam].lo;
             proc.setValue(shownParam, proc.value(shownParam) + s * (range > 100 ? 10 : 1));
             touch(shownParam);
@@ -1530,6 +1590,7 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
     }
     print("MODE", 46, LAB_Y - 0.0f - 14.0f, 10.5f, 60.0f, Justification::centred, 0.7f);
     print("SPEED", 118, 232, 13.0f, 90.0f, Justification::centred, 1.0f, true);
+    print("HALL", 118, 304, 13.0f, 90.0f, Justification::centred, 1.0f, true);
     print("WAVEFORM", 212, LAB_Y - 3.0f, 13.0f, 100.0f, Justification::centred, 1.0f, true);
     {   /* the waveform switch-knob's positions */
         const char *wn[6] = {"TRI", "SQR", "RND", "NOISE", "SAW", "SIN"};
@@ -1556,13 +1617,14 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
     box("SAVE", XT[1] - 20, XT[1] + 20, 416);
     box("CLEAR", XT[3] - 20, XT[3] + 20, 416);
     print("SHIFT +", 0.5f * (XT[0] + XT[1]) - 20.0f, 409, 9.5f, 50.0f, Justification::centred, 0.55f);
-    box("PAGE", XSTEP0 - 18, XSTEP0 + 3 * STEPW + 18, 416);
+    box("SHIFT: PAGE", XSTEP0 - 18, XSTEP0 + 3 * STEPW + 18, 416);
+    box("ARP: TRIGGER EDIT", XSTEP0 + 6 * STEPW - 18, XSTEP0 + 15 * STEPW + 18, 416);
     {
         const char *arp[5] = {"DWN", "D&U", "U&D", "UP", "RND"}, *oct[3] = {"1", "2", "3"};
         for (int i = 0; i < 5; i++) print(arp[i], XSTEP0 + STEPW * (float)i, 480, 10.0f, 46.0f);
         for (int i = 0; i < 3; i++) print(oct[i], XSTEP0 + STEPW * (float)(6 + i), 480, 10.0f, 46.0f);
         for (int i = 0; i < 6; i++) print(RATE_NAME[i], XSTEP0 + STEPW * (float)(10 + i), 480, 10.0f, 46.0f);
-        box("ARP", XSTEP0 - 18, XSTEP0 + 4 * STEPW + 18, 506);
+        box("SHIFT: ARP", XSTEP0 - 18, XSTEP0 + 4 * STEPW + 18, 506);
         box("OCTAVES", XSTEP0 + 6 * STEPW - 18, XSTEP0 + 8 * STEPW + 18, 506);
         box("RATE", XSTEP0 + 10 * STEPW - 18, XSTEP0 + 15 * STEPW + 18, 506);
     }

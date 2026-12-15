@@ -45,6 +45,8 @@ enum Param {
     P_MODE, P_ARPMODE, P_ARPOCT, P_HOLD, P_RATE, P_GATELEN, P_SEQLEN, P_INTCLOCK, P_TEMPO,
     /* master */
     P_MTUNE, P_MVOL,
+    /* HALL: the amount (the knob) and its settings (its right-click menu) */
+    P_HALL, P_HALLTIME, P_HALLTONE, P_HALLSHIM,
     NPARAM
 };
 
@@ -74,6 +76,8 @@ struct Program {
     char name[NAME_LEN];
     int16_t p[NPARAM];
     int8_t step[NSTEP];        /* a note 0..127, ST_REST or ST_TIE */
+    int8_t vel[NSTEP];         /* each step's velocity, 1..127 */
+    uint16_t arpTrig;          /* the arpeggio's sixteen triggers (TRIGGER EDIT): a bit each, on = plays */
 };
 void programInit(Program &p);
 } // namespace gb

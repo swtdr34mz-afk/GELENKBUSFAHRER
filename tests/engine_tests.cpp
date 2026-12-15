@@ -184,6 +184,7 @@ int main()
             p.p[P_DRIVE] = t % 4 == 0 ? 1000 : p.p[P_DRIVE];
             p.p[P_VMODE] = t % 5 == 0 ? VM_DRONE : p.p[P_VMODE];
             p.p[P_VOICES] = (int16_t)(t % 3);
+            if (t % 6 == 0) { p.p[P_HALL] = 1000; p.p[P_HALLTIME] = 1000; p.p[P_HALLSHIM] = 1000; }
             Engine e;
             e.prepare(SR);
             e.setProgram(p);
@@ -295,6 +296,55 @@ int main()
         play(e, (int)(SR * 10));
         ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         std::printf("10 s of a held note: %.1f ms\n", ms);
+    }
+    /* 12. TRIGGER EDIT: every other sixteenth off - half as many notes; a step's velocity reaches the VCA */
+    {
+        Engine e;
+        Program p = open();
+        p.p[P_MODE] = MD_ARP;
+        p.p[P_INTCLOCK] = 1;
+        p.p[P_RATE] = RT_16;
+        p.p[P_GATELEN] = 400;
+        p.p[P_R2] = 0;
+        p.arpTrig = 0x5555;
+        fresh(e, p);
+        e.noteOn(1, 60, 1.0f);
+        e.noteOn(1, 67, 1.0f);
+        Run r = play(e, (int)SR);
+        int onsets = 0;
+        bool loud = false;
+        for (size_t i = 0; i < r.L.size(); i += 48) {
+            float v = rms(r.L, i, i + 48);
+            if (!loud && v > 0.02f) onsets++;
+            loud = v > 0.008f;
+        }
+        CHECK(onsets >= 3 && onsets <= 5, "TRIGGER EDIT: %d notes a second, not 4", onsets);
+        Program q = open();
+        q.p[P_MODE] = MD_SEQ;
+        q.p[P_INTCLOCK] = 1;
+        q.p[P_SEQLEN] = 2;
+        q.p[P_GATELEN] = 900;
+        q.step[0] = q.step[1] = 57;
+        q.vel[0] = 127;
+        q.vel[1] = 20;
+        Engine e2;
+        fresh(e2, q);
+        e2.button(Engine::B_RUN);
+        r = play(e2, (int)(SR * 0.25f));
+        float a = rms(r.L, 1000, 5000), b = rms(r.L, 7500, 11500);
+        CHECK(a > b * 1.5f, "a step's velocity does nothing (%.3f vs %.3f)", a, b);
+    }
+    /* 13. the envelopes are snappy: ENV 2 with decay and sustain at zero is gone within 20 ms (a 303-tight pluck) */
+    {
+        Engine e;
+        Program p = open();
+        p.p[P_A2] = 0; p.p[P_D2] = 0; p.p[P_S2] = 0; p.p[P_R2] = 0;
+        fresh(e, p);
+        e.noteOn(1, 48, 1.0f);
+        Run r = play(e, (int)(SR * 0.2f));
+        float pk0 = 0.0f;
+        for (size_t i = 0; i < (size_t)(SR * 0.004f); i++) pk0 = std::max(pk0, std::fabs(r.L[i]));
+        CHECK(pk0 > 0.05f && rms(r.L, (size_t)(SR * 0.02f), (size_t)(SR * 0.03f)) < pk0 * 0.08f, "the shortest decay is not snappy");
     }
     /* 10. POLY 6: a chord of three sounds three pitches; a seventh key steals, never hangs; UNISON is louder and wider */
     {

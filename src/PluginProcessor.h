@@ -50,9 +50,12 @@ public:
     int value(int p) const;
     void setValue(int p, int v);
 
-    enum Cmd { C_TRIG_DOWN, C_TRIG_UP, C_PANIC, C_BUTTON, C_STEP };
+    enum Cmd { C_TRIG_DOWN, C_TRIG_UP, C_PANIC, C_BUTTON, C_STEP, C_STEPVEL, C_ARPTRIG };
     /* the sequence as the panel and the saved program see it (the engine's copy is the one that plays) */
-    std::atomic<int> stepMirror[gb::NSTEP] = {};
+    std::atomic<int> stepMirror[gb::NSTEP] = {}, velMirror[gb::NSTEP] = {};
+    std::atomic<int> arpTrigMirror{0xFFFF};
+    void setStepVel(int i, int v) { if (i >= 0 && i < gb::NSTEP) { v = juce::jlimit(1, 127, v); velMirror[i].store(v); command(C_STEPVEL, i * 256 + v); } }
+    void setArpTrig(int m) { arpTrigMirror.store(m & 0xFFFF); command(C_ARPTRIG, m & 0xFFFF); }
     std::atomic<bool> recOn{false};
     std::atomic<int> stepNow{-1};
     void setStep(int i, int v) { if (i >= 0 && i < gb::NSTEP) { stepMirror[i].store(v); command(C_STEP, i * 256 + v + 128); } }
