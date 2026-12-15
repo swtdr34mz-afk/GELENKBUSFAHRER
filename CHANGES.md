@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.2
 - Knobs, faders and switches stand out better from the black panel (a little light on their edges)
 
 ## 1.0.1
