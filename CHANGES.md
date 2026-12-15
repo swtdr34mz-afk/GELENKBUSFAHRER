@@ -1,6 +1,9 @@
 # Changes
 
 ## Unreleased
+- LFO NOISE: one analog noise source for the mixer and the modulator, as on the classic; the mod wheel takes the noise too
+- A Ko-fi button beside the ?
+- ARP + HOLD: a chord stays whole after you let go of the keys (it played only the last note)
 
 ## 1.0.0
 - GELENKBUSFAHRER: a fader monosynth in the classic one-oscillator style - pulse, saw, triangle, a sub locked to the oscillator, noise, drive, a 24 dB OTA filter, two envelopes, VCA ENV 2 / GATE / CYCLE / DRONE, LFO with raw noise and audio rate, glide, a big shimmering TUNNEL reverb, arpeggiator with trigger edit, 64-step sequencer with velocity per step, a fold-out keyboard - and the driver's STOP button

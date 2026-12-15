@@ -239,6 +239,7 @@ struct Voice {
     HalfBand hb;
     float nlp = 0.0f, dcX = 0.0f, dcY = 0.0f, cutSm = 80.0f, panL = 0.707f, panR = 0.707f, detune = 0.0f;
     float drift = 0.0f, driftT = 0.0f;
+    float nLo = 0.0f, nAud = 0.0f, nCv = 0.0f;                           /* (the noise circuit: one source for the mixer and the modulator) */
     int driftN = 0;
     uint32_t rng = 0x9E3779B9u;
     bool sounding() const { return gate || e1.stage != 0 || e2.stage != 0 || genv > 1e-5f || fart.on; }
@@ -253,6 +254,7 @@ struct Engine::Impl {
     uint32_t clock = 0;
     /* the keys: held (in the order played), under the sustain pedal */
     int held[16] = {}, nHeld = 0;
+    int latch[16] = {}, nLatch = 0;                                      /* (the arp's chord under HOLD: stays after the keys are up) */
     bool susp[128] = {};
     bool sus = false;
     /* MIDI controllers */
@@ -309,12 +311,16 @@ void Engine::setProgram(const Program &p)
     if (reset) allOff();
 }
 
+static void rebuildArp(Engine::Impl &D, const Program &P);
 void Engine::setParam(int p, int v)
 {
     if (p < 0 || p >= NPARAM || prog.p[p] == v) return;
     prog.p[p] = (int16_t)v;
     if (p == P_MODE) allOff();
-    if (p == P_HOLD && v == 0 && d->nHeld == 0) d->nArp = 0;
+    if (p == P_HOLD) {                                                   /* (on: the keys held now are the chord) */
+        if (v) { std::memcpy(d->latch, d->held, sizeof(int) * (size_t)d->nHeld); d->nLatch = d->nHeld; }
+        rebuildArp(*d, prog);
+    }
 }
 
 void Engine::setStep(int i, int v)
@@ -429,12 +435,12 @@ static bool clockActive(const Engine::Impl &D, const Program &P)
 
 static void rebuildArp(Engine::Impl &D, const Program &P)
 {
-    if (D.nHeld == 0) {
-        if (!P.p[P_HOLD]) D.nArp = 0;
-        return;
-    }
-    int base[16], n = D.nHeld;
-    std::memcpy(base, D.held, sizeof(int) * (size_t)n);
+    const bool hold = P.p[P_HOLD] != 0;
+    const int *src = hold ? D.latch : D.held;
+    int n = hold ? D.nLatch : D.nHeld;
+    if (n == 0) { D.nArp = 0; return; }
+    int base[16];
+    std::memcpy(base, src, sizeof(int) * (size_t)n);
     std::sort(base, base + n);
     const int oct = std::clamp((int)P.p[P_ARPOCT], 1, 3);
     int m = 0;
@@ -492,7 +498,12 @@ void Engine::noteOn(int, int note, float vel)
         return;
     }
     if (mode == MD_ARP) {
-        if (first && prog.p[P_HOLD]) D.nArp = 0;
+        if (prog.p[P_HOLD]) {
+            if (first) D.nLatch = 0;                                      /* (a new chord replaces the old one) */
+            bool in = false;
+            for (int i = 0; i < D.nLatch; i++) in |= D.latch[i] == note;
+            if (!in && D.nLatch < 16) D.latch[D.nLatch++] = note;
+        }
         rebuildArp(D, prog);
         return;
     }
@@ -521,7 +532,7 @@ void Engine::noteOff(int, int note)
         if (D.nHeld == 0) lineOff(D);
         return;
     }
-    if (mode == MD_ARP) { rebuildArp(D, prog); return; }
+    if (mode == MD_ARP) { if (!prog.p[P_HOLD]) rebuildArp(D, prog); return; }   /* (under HOLD the chord stays whole) */
     if (mode == MD_SEQ) {
         if (D.nHeld > 0) D.transpose = D.held[D.nHeld - 1] - 60;
         return;
@@ -532,6 +543,7 @@ void Engine::noteOff(int, int note)
     else lineOff(D);
 }
 
+int Engine::lineNote() const { return d->playing; }
 void Engine::bend(int, float v) { d->bend = v; }
 void Engine::modWheel(int, float v) { d->mod = v; }
 void Engine::pressure(int, float v) { d->at = v; }
@@ -778,7 +790,7 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
             case LW_SAW: D.lval = 1.0f - 2.0f * D.lph; break;
             case LW_SINE: D.lval = sinTurn(D.lph); break;
             case LW_SH: D.lval = D.lsh; break;
-            case LW_NOISE: D.lval = rndF(D.rng) * 1.15f; break;
+            case LW_NOISE: D.lval = D.v[0].nCv * 2.75f; break;                 /* (the display; the voice takes it sample by sample) */
             default: D.lval = triNow; break;
             }
             /* CYCLE: the LFO fires ENV 2, its gate half a cycle long */
@@ -816,8 +828,8 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
                 h.pitch += ((float)h.note - h.pitch) * (h.glideNow ? glK : 1.0f);
                 float semi = h.pitch + rangeSemi + D.bend * bendRange + mtune + cd.cents * 0.01f + h.drift * 0.01f + h.detune;
                 semi += venv * venv * 36.0f * env1;
-                semi += D.mod * modLfo * 1.5f * D.lval;
                 const bool noiseMod = lw == LW_NOISE;
+                if (!noiseMod) semi += D.mod * modLfo * 1.5f * D.lval;
                 if (!noiseMod) semi += vmod * vmod * 12.0f * lfo;
                 /* -- the pulse's width: from the LFO (its triangle, as the panel says), by hand, or ENV 1 */
                 const float pwAmt = psrc == PS_MAN ? pwm : psrc == PS_ENV ? pwm * env1 : pwm * (0.5f + 0.5f * triNow * dl);
@@ -835,14 +847,22 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
                 for (int k = 0; k < OS; k++) {
                     float sw, pl, tr, sb;
                     float incK = inc, cutK = h.cutSm;
-                    if (noiseMod) {   /* (the raw noise, sample by sample, into the pitch and the filter) */
-                        const float nz = rndF(h.rng) * 1.15f * dl;
-                        incK = inc * fexp2(vmod * vmod * nz);
+                    /* the noise circuit, as on the classic: ONE analog noise source (a hiss with a little weight
+                     * low down, its very top rolled off) feeds both the mixer's NOISE and the modulator. With the
+                     * waveform on NOISE it goes into the pitch and the filter as it is, sample by sample - only
+                     * through the CV path's own bandwidth (~7 kHz); the RATE has no say, as on the original */
+                    const float wh = rndF(h.rng);
+                    h.nLo += (wh - h.nLo) * 0.0177f;
+                    h.nAud += (wh * 0.85f + h.nLo * 1.6f - h.nAud) * 0.6f;
+                    h.nCv += (h.nAud - h.nCv) * 0.393f;
+                    if (noiseMod) {
+                        const float nz = h.nCv * 2.75f * dl;
+                        incK = inc * fexp2(vmod * vmod * nz + D.mod * modLfo * 0.125f * nz);
                         cutK += nz * fmod * fmod * 48.0f;
                     }
                     h.vco.tick(clampf(incK, 1e-6f, 0.45f), pw, subT, sw, pl, tr, sb);
-                    h.nlp += (rndF(h.rng) - h.nlp) * 0.6f;
-                    float x = pl * D.sLv[0] * 0.75f + sw * D.sLv[1] * 0.85f + tr * D.sLv[2] * 0.9f + sb * D.sLv[3] * 0.8f + h.nlp * D.sLv[4] * 0.9f;
+                    const float nzA = h.nAud * 1.08f;
+                    float x = pl * D.sLv[0] * 0.75f + sw * D.sLv[1] * 0.85f + tr * D.sLv[2] * 0.9f + sb * D.sLv[3] * 0.8f + nzA * D.sLv[4] * 0.9f;
                     x *= driveG;
                     const float fc = clampf(fastHz(cutK), 10.0f, D.srOS * 0.36f);
                     const float g = tanW(PI * fc / D.srOS), G = g / (1.0f + g);

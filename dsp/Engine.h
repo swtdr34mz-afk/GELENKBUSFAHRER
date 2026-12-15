@@ -70,6 +70,7 @@ public:
     bool clockLed() const { return clockShow; }
     float meter() const { return meterLvl; }
     int keysDown() const { return keysShow; }
+    int lineNote() const;                         /* the note the line plays now (-1 none) */
     /* a step changed by recording (the processor copies it into the program it keeps): -1 none */
     int takeStepChange(int &value);
     struct Impl;

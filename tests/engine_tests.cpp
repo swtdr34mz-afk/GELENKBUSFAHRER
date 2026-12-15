@@ -194,6 +194,27 @@ int main()
             CHECK(r.finite && r.peak <= 0.7080f, "random patch %d: peak %.3f", t, r.peak);
         }
     }
+    /* 6b. ARP + HOLD: a chord played and let go key by key keeps all its notes (was: only the last one) */
+    {
+        Engine e;
+        Program p = open();
+        p.p[P_MODE] = MD_ARP;
+        p.p[P_HOLD] = 1;
+        p.p[P_INTCLOCK] = 1;
+        p.p[P_TEMPO] = 120;
+        p.p[P_RATE] = RT_16;
+        fresh(e, p);
+        for (int k : {60, 64, 67}) e.noteOn(1, k, 1.0f);
+        play(e, (int)(SR * 0.1f));
+        for (int k : {60, 64, 67}) { e.noteOff(1, k); play(e, (int)(SR * 0.05f)); }
+        bool seen[128] = {};
+        for (int b = 0; b < 200; b++) { play(e, (int)(SR * 0.01f)); int n = e.lineNote(); if (n >= 0 && n < 128) seen[n] = true; }
+        CHECK(seen[60] && seen[64] && seen[67], "ARP + HOLD lost the chord after the keys were let go");
+        e.noteOn(1, 62, 1.0f); e.noteOff(1, 62);                       /* (a new key after all were up: a new chord) */
+        bool seen2[128] = {};
+        for (int b = 0; b < 200; b++) { play(e, (int)(SR * 0.01f)); int n = e.lineNote(); if (n >= 0 && n < 128) seen2[n] = true; }
+        CHECK(seen2[62] && !seen2[60] && !seen2[67], "ARP + HOLD: a new chord doesn't replace the old one");
+    }
     /* 6. the arpeggio keeps time: 1/16 at 120 BPM is 8 notes a second, and stops with the keys (HOLD off) */
     {
         Engine e;
