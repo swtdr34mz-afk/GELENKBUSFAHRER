@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.6
 - No more click when a note stops with PWM up (the pulse's DC is kept out of the VCA, as on the hardware)
 - The orange stripe on the slide switches sits level with the position dots
 - The VCA switch no longer says VCA twice
