@@ -256,7 +256,8 @@ struct Voice {
     float nlp = 0.0f, dcX = 0.0f, dcY = 0.0f, cutSm = 80.0f, panL = 0.707f, panR = 0.707f, detune = 0.0f;
     float drift = 0.0f, driftT = 0.0f;
     float nLo = 0.0f, nAud = 0.0f, nCv = 0.0f;
-    TanhAA aaPre, aaPost;                                                 /* (the DRIVE's two stages) */                           /* (the noise circuit: one source for the mixer and the modulator) */
+    TanhAA aaPre, aaPost;
+    float acX = 0.0f, acY = 0.0f;                                         /* (the coupling cap between filter and VCA) */                                                 /* (the DRIVE's two stages) */                           /* (the noise circuit: one source for the mixer and the modulator) */
     int driftN = 0;
     uint32_t rng = 0x9E3779B9u;
     bool sounding() const { return gate || e1.stage != 0 || e2.stage != 0 || genv > 1e-5f || fart.on; }
@@ -884,7 +885,8 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
                     }
                     h.vco.tick(clampf(incK, 1e-6f, 0.45f), pw, subT, sw, pl, tr, sb);
                     const float nzA = h.nAud * 1.08f;
-                    float x = pl * D.sLv[0] * 0.75f + sw * D.sLv[1] * 0.85f + tr * D.sLv[2] * 0.9f + sb * D.sLv[3] * 0.8f + nzA * D.sLv[4] * 0.9f;
+                    float x = (pl - (2.0f * pw - 1.0f)) * D.sLv[0] * 0.75f   /* (the pulse AC-coupled: its width moves no DC, so no thump when the note stops) */
+                         + sw * D.sLv[1] * 0.85f + tr * D.sLv[2] * 0.9f + sb * D.sLv[3] * 0.8f + nzA * D.sLv[4] * 0.9f;
                     if (dv > 1e-3f) x = (h.aaPre.run(x * driveG + driveB) - driveB0) * driveN * 1.4f;
                     const float fc = clampf(fastHz(cutK), 10.0f, D.srOS * 0.36f);
                     const float g = tanW(PI * fc / D.srOS), G = g / (1.0f + g);
@@ -893,6 +895,11 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
                     const float tt = clampf((std::log2(fc) - 13.29f) * (1.0f / 0.81f), 0.0f, 1.0f);
                     float y = h.lp.run(x * 0.7f, G, kR * (1.0f - RES_TOP_CUT * tt * (2.0f - tt))) * comp;
                     if (dv > 1e-3f) y = h.aaPost.run(y * postG) * driveC;
+                    {   /* AC-coupled into the VCA, as the hardware is: whatever DC the filter makes never reaches the
+                         * output, so closing the VCA can't leave a thump behind (was: a click on release with PWM) */
+                        const float ac = y - h.acX + 0.99929f * h.acY;
+                        h.acX = y; h.acY = flushDn(ac); y = ac;
+                    }
                     float o = amp * cd.level * y;
                     os[k] = softT(o * 0.85f) * 1.18f;                              /* (the VCA: soft at its top) */
                 }
