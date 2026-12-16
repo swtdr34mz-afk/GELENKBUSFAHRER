@@ -239,7 +239,7 @@ public:
         g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.10f), r.getX(), 0, Colours::transparentWhite, r.getX() + 10.0f, 0, false));
         g.fillRoundedRectangle(r, 5.0f);
         /* the stripe: orange paint, a little worn at its ends */
-        auto st = Rectangle<float>(CW - 12.0f, 5.0f).withCentre({r.getCentreX(), r.getY() + CH * 0.62f});
+        auto st = Rectangle<float>(CW - 12.0f, 5.0f).withCentre({r.getCentreX(), r.getCentreY()});   /* (level with the position dots) */
         g.setColour(ORANGE.withMultipliedBrightness(0.92f + 0.08f * wear));
         g.fillRoundedRectangle(st, 1.0f);
         g.setColour(Colours::white.withAlpha(0.18f));
@@ -1747,7 +1747,6 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
             print(rn[i], 482 + rr * std::sin(a), 214 - rr * std::cos(a) - 7.0f, 10.0f, 30.0f, Justification::centred, 0.85f);
         }
     }
-    print("VCA", 1838, LAB_Y - 14.0f, 10.5f, 60.0f, Justification::centred, 0.7f);
     print("PWM SOURCE", 684, LAB_Y - 14.0f, 10.5f, 80.0f, Justification::centred, 0.7f);
     print("SUB RANGE", 756, LAB_Y - 14.0f, 10.5f, 80.0f, Justification::centred, 0.7f);
 

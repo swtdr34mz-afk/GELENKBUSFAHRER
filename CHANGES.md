@@ -1,6 +1,9 @@
 # Changes
 
 ## Unreleased
+- No more click when a note stops with PWM up (the pulse's DC is kept out of the VCA, as on the hardware)
+- The orange stripe on the slide switches sits level with the position dots
+- The VCA switch no longer says VCA twice
 
 ## 1.0.5
 - Filter: the resonance gives out towards the very top, as an analogue filter's does - no piercing whistle with CUTOFF and RESONANCE all the way up. Self-oscillation below 10 kHz plays as before. <!-- no-announce -->

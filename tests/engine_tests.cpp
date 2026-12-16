@@ -236,6 +236,19 @@ int main()
             CHECK(r.finite && r.peak <= 0.7080f, "random patch %d: peak %.3f", t, r.peak);
         }
     }
+    /* 6d. PWM up: the note stops clean (the pulse's DC went into the VCA and was left behind as a thump on release) */
+    for (int pwm : {500, 1000}) {
+        Engine e;
+        Program p = open();
+        p.p[P_SAW] = 0; p.p[P_PULSE] = 1000; p.p[P_PWM] = (int16_t)pwm; p.p[P_PWMSRC] = PS_MAN; p.p[P_HALL] = 0;
+        fresh(e, p);
+        e.noteOn(1, 48, 1.0f);
+        play(e, (int)(SR * 0.3f));
+        e.noteOff(1, 48);
+        play(e, (int)(SR * 0.05f));
+        Run t2 = play(e, (int)(SR * 0.25f));
+        CHECK(t2.peak < 0.002f, "PWM: a thump is left after the note stops");
+    }
     /* 6c. DRIVE bites: at a low cutoff, full drive adds clear grit and stays within a few dB (it did next to nothing) */
     {
         auto grit = [&](int drive, float &level) {
