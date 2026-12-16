@@ -849,7 +849,7 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
                 }
                 /* -- the pitch */
                 h.pitch += ((float)h.note - h.pitch) * (h.glideNow ? glK : 1.0f);
-                float semi = h.pitch + rangeSemi + D.bend * bendRange + mtune + cd.cents * 0.01f + h.drift * 0.01f + h.detune;
+                float semi = h.pitch + rangeSemi + D.bend * bendRange + mtune + swtd_vcm_cents(&cd, h.pitch) * 0.01f + h.drift * 0.01f + h.detune;
                 semi += venv * venv * 36.0f * env1;
                 const bool noiseMod = lw == LW_NOISE;
                 if (!noiseMod) semi += D.mod * modLfo * 1.5f * D.lval;
