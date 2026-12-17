@@ -17,7 +17,7 @@
 
 ## Offen
 - Toms Urteil zum Look, Feinschliff nach Baustandard 2a (Abnutzung je Fader, Staub, Licht).
-- TipsText.h / ManualText.h sind noch von DOPPELKOPF: Manual-Eintrag schreiben, tips.py laufen lassen.
+- TipsText.h / ManualText.h kommen aus dem Manual-Eintrag (tools/manuals/content.py der Homepage, Kopie in docs/manual-entry.py).
 - Homepage-Karte, Windows-Testversion an Tom, Release (Notiz mit [major]).
 - Bild-Werkzeug: GELENKBUSFAHRER_NOCLICK=1 GELENKBUSFAHRER_VIEW=1 GelenkbusfahrerShot out.png 1 <programm>
 
