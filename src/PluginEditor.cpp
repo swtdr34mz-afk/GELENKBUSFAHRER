@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (GELENKBUSFAHRER) */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "SwtdMidiLearn.h"
 #include <cstdlib>
 #include "SwtdPresets.h"
@@ -151,7 +152,7 @@ public:
         if (hostMenu(*this, e, panel.proc.param(p))) return;
         startY = e.position.y;
         startT = norm(panel, p);
-        panel.proc.param(p)->beginChangeGesture();
+        swtd::gestureBegin(panel.proc.param(p));
         panel.touch(p);
     }
     void mouseDrag(const juce::MouseEvent &e) override
@@ -164,25 +165,24 @@ public:
     void mouseUp(const juce::MouseEvent &) override
     {
         if (rightClick) { rightClick = false; return; }
-        panel.proc.param(p)->endChangeGesture();
+        swtd::gestureEnd(panel.proc.param(p));
     }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
-        int dir = w.deltaY > 0 ? 1 : w.deltaY < 0 ? -1 : 0;
+        int dir = swtd::wheelSteps(this, w);
         if (!dir) return;
         auto *q = panel.proc.param(p);
-        q->beginChangeGesture();
         panel.proc.setValue(p, panel.proc.value(p) + dir * juce::jmax(1, (PARAMS[p].hi - PARAMS[p].lo) / 100));
-        q->endChangeGesture();
+        swtd::gestureTouch(this, q);
         panel.touch(p);
     }
     void mouseDoubleClick(const juce::MouseEvent &e) override
     {
         if (e.mods.isPopupMenu()) return;
         auto *q = panel.proc.param(p);
-        q->beginChangeGesture();
+        swtd::gestureBegin(q);
         q->setValueNotifyingHost(q->getDefaultValue());
-        q->endChangeGesture();
+        swtd::gestureEnd(q);
     }
     swtd::Found tip() const { swtd::Found f; f.param = panel.proc.param(p); f.label = juce::String(tipName(p)); return f; }
     const int p;
@@ -348,7 +348,7 @@ public:
         startY = e.position.y;
         if (p < 0) return;
         startV = panel.proc.value(p);
-        panel.proc.param(p)->beginChangeGesture();
+        swtd::gestureBegin(panel.proc.param(p));
         panel.touch(p);
     }
     void mouseDrag(const juce::MouseEvent &e) override
@@ -368,27 +368,26 @@ public:
     void mouseUp(const juce::MouseEvent &) override
     {
         if (rightClick) { rightClick = false; return; }
-        if (p >= 0) panel.proc.param(p)->endChangeGesture();
+        if (p >= 0) swtd::gestureEnd(panel.proc.param(p));
     }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
-        int dir = w.deltaY > 0 ? 1 : w.deltaY < 0 ? -1 : 0;
+        int dir = swtd::wheelSteps(this, w);
         if (!dir) return;
         if (p < 0) { if (onStep) onStep(dir); endless += 0.35f * (float)dir; repaint(); return; }
         const int range = PARAMS[p].hi - PARAMS[p].lo;
         auto *q = panel.proc.param(p);
-        q->beginChangeGesture();
         panel.proc.setValue(p, panel.proc.value(p) + dir * (range > 100 ? 10 : 1));
-        q->endChangeGesture();
+        swtd::gestureTouch(this, q);
         panel.touch(p);
     }
     void mouseDoubleClick(const juce::MouseEvent &e) override
     {
         if (e.mods.isPopupMenu() || p < 0) return;
         auto *q = panel.proc.param(p);
-        q->beginChangeGesture();
+        swtd::gestureBegin(q);
         q->setValueNotifyingHost(q->getDefaultValue());
-        q->endChangeGesture();
+        swtd::gestureEnd(q);
     }
     swtd::Found tip() const
     {
@@ -621,7 +620,7 @@ public:
     void mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &w) override
     {
         if (functionMode() || trigMode()) return;
-        int dir = w.deltaY > 0 ? 1 : w.deltaY < 0 ? -1 : 0;
+        int dir = swtd::wheelSteps(this, w);
         if (!dir) return;
         const int s = step();
         if (e.mods.isAltDown() || e.mods.isCtrlDown()) {   /* (with ALT / CTRL: the velocity) */
