@@ -15,6 +15,8 @@
 #include "SectionZoom.h"
 #include "SwtdWelcome.h"
 
+namespace swtdkeep { struct Face { juce::Image img; float scale = 0; }; }   /* the panel's picture, shared by the windows of this plugin */
+
 class GelenkbusfahrerPanel : public juce::Component, private juce::Timer
 {
 public:
@@ -61,6 +63,8 @@ private:
     std::vector<std::unique_ptr<juce::Component>> parts;
     std::vector<Live *> live;
     juce::Image background, coat;
+    juce::SharedResourcePointer<swtdkeep::Face> keptFace;   /* (kept while the plugin is loaded) */
+    bool keptTried = false;
     swtd::ParamWatch watch;
     float backgroundScale = 0.0f;
     juce::Component::SafePointer<juce::AlertWindow> dialog;
