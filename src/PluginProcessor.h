@@ -7,6 +7,7 @@
  * carry each channel on its own, as the OUT jacks (off unless the host switches them on). The panel's TRIG buttons and
  * PANIC come through a small queue. */
 #pragma once
+#include <memory>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
 #include "Engine.h"
@@ -16,6 +17,9 @@
 
 class GelenkbusfahrerProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
+public:
+    std::shared_ptr<void> uiKeep;   /* (the editor's drawn parts, see createEditor) */
+private:
 public:
     swtd::MidiLearn midiLearn;                   /* the plugin's own MIDI learn (saved with the project) */
     swtd::MidiLearn &getMidiLearn() override { return midiLearn; }

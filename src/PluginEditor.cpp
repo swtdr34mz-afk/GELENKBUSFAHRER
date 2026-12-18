@@ -1818,12 +1818,17 @@ void Panel::paint(juce::Graphics &g)
 {
     float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
     float full = sharp.full(sc);
+    if (!keptTried) {   /* (a window opened again: the picture the last one drew, if it fits) */
+        keptTried = true;
+        if (keptFace->img.isValid() && std::abs(keptFace->scale - full) < 0.01f) { background = keptFace->img; backgroundScale = full; }
+    }
     if (sharp.remake(background, backgroundScale, full)) {
         backgroundScale = full;
         background = juce::Image(juce::Image::RGB, juce::jmax(1, (int)std::ceil(W * full)), juce::jmax(1, (int)std::ceil(H * full)), true);
         juce::Graphics bg(background);
         bg.addTransform(juce::AffineTransform::scale(full));
         paintBackground(bg, full);
+        keptFace->img = background; keptFace->scale = full;
     }
     g.drawImage(background, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
     sharp.draw(g, sc, backgroundScale, [this](juce::Graphics &zg, float d) { paintBackground(zg, d); });
