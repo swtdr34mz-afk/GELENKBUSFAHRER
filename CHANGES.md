@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- With LFO CLOCK SYNC on, the LFO RATE shows its note value (1/4, 1/8, 1/16 ...) instead of a number. <!-- no-announce -->
 
 ## 1.3
 - Fix: knobs and the mouse wheel send the DAW one clean automation move each (no stuck touch, no jagged curve); trackpad scrolling no longer races; the phone remote keeps the order of quick moves. <!-- no-announce -->
