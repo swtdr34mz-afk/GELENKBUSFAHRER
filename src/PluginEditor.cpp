@@ -697,7 +697,7 @@ public:
         if (panel.message.isNotEmpty() && now - panel.messageAt < 2500.0) l.add(panel.message);
         else if (panel.shownParam >= 0 && now - panel.shownAt < 2500.0) {
             char t[40];
-            paramText(panel.shownParam, P.value(panel.shownParam), t, sizeof t);
+            paramText(panel.shownParam, P.value(panel.shownParam), t, sizeof t, P.value(P_LSYNC) != 0);
             l.add(juce::String(PARAMS[panel.shownParam].name).toUpperCase() + "  " + juce::String(t).toUpperCase());
         } else
             l.add(P.programName().toUpperCase() + (P.edited() ? " *" : ""));
@@ -1222,7 +1222,7 @@ public:
         g.setColour(col::legend.withAlpha(0.7f));
         g.drawText("Click the left or right half to step a value.", Rectangle<float>(30, 50, 500, 20), Justification::centredLeft);
         char t[40];
-        auto val = [&](int p) { paramText(p, proc.value(p), t, sizeof t); return String(t); };
+        auto val = [&](int p) { paramText(p, proc.value(p), t, sizeof t, proc.value(P_LSYNC) != 0); return String(t); };
         struct G { const char *name; String value; bool toggle; bool on; } gl[N] = {
             {"INTERNAL CLOCK", {}, true, proc.value(P_INTCLOCK) != 0},
             {"CLOCK TEMPO", val(P_TEMPO), false, false},
