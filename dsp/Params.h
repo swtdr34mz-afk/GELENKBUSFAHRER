@@ -69,7 +69,7 @@ extern const char *const RATE_NAME[NRATE];
 extern const char *const MODE_NAME[NMODE];
 extern const char *const VOICES_NAME[NVOICEMODE];
 
-void paramText(int p, int v, char *out, int n);
+void paramText(int p, int v, char *out, int n, bool synced = false);   /* synced: LFO CLOCK SYNC on (the rate shows its division) */
 std::string tipName(int p);
 
 constexpr int NAME_LEN = 20;

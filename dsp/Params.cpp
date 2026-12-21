@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (GELENKBUSFAHRER) */
 #include "Params.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -83,7 +84,7 @@ const ParamDef PARAMS[NPARAM] = {
     OO("fart", "Gelenkbusfahrer", 0),
 };
 
-void paramText(int p, int v, char *out, int n)
+void paramText(int p, int v, char *out, int n, bool synced)
 {
     if (p < 0 || p >= NPARAM) { std::snprintf(out, (size_t)n, "%d", v); return; }
     const ParamDef &d = PARAMS[p];
@@ -95,7 +96,10 @@ void paramText(int p, int v, char *out, int n)
     default: std::snprintf(out, (size_t)n, "%d", v); break;
     }
     if (p == P_MTUNE) std::snprintf(out, (size_t)n, "%+.0f ct", v * 100.0 / 500.0);
-    else if (p == P_TEMPO) std::snprintf(out, (size_t)n, "%d BPM", v);
+    else if (p == P_LRATE && synced) {   /* LFO CLOCK SYNC: the knob picks one of eight divisions, as the engine does (DIV) */
+        static const char *const DV[8] = {"1/1", "1/2", "1/4", "1/4T", "1/8", "1/8T", "1/16", "1/32"};
+        std::snprintf(out, (size_t)n, "%s", DV[std::min(7, (int)((float)v * 0.001f * 8.0f))]);
+    } else if (p == P_TEMPO) std::snprintf(out, (size_t)n, "%d BPM", v);
     else if (p == P_BENDRANGE) std::snprintf(out, (size_t)n, "+-%d st", v);
     else if (p == P_ARPOCT) std::snprintf(out, (size_t)n, "%d Oct", v);
     else if (p == P_SEQLEN) std::snprintf(out, (size_t)n, "%d Steps", v);
