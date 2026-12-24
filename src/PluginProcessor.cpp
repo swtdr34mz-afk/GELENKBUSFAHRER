@@ -299,6 +299,7 @@ bool GelenkbusfahrerProcessor::isBusesLayoutSupported(const BusesLayout &layouts
 
 void GelenkbusfahrerProcessor::prepareToPlay(double sampleRate, int)
 {
+    glide.prepare(sampleRate, params);
     uiMidi.reset(sampleRate);
     engine.prepare(sampleRate);
     Program cur = currentProgram();
@@ -386,17 +387,21 @@ void GelenkbusfahrerProcessor::processBlock(juce::AudioBuffer<float> &buffer, ju
             pendingSet.store(true);                              /* busy: the next block */
         else {
             engine.setProgram(p);
-            for (int i = 0; i < NPARAM; i++)
+            for (int i = 0; i < NPARAM; i++) {
                 sent[i] = p.p[i];
+                glide.to(i, (float)p.p[i], true);      /* (a whole program: no gliding) */
+            }
         }
     }
     for (int i = 0; i < NPARAM; i++) {
         int v = (int)std::lround(params[i]->convertFrom0to1(params[i]->getValue()));
         if (v != sent[i]) {
-            engine.setParam(i, v);
+            if (!glide.to(i, (float)v))
+                engine.setParam(i, (float)v);
             sent[i] = (int16_t)v;
         }
     }
+    glide.settle([&](int i, float v) { engine.setParam(i, v); });
     engine.setVcm(apvts.getRawParameterValue("vcm")->load() / 100.0f);
     engine.setFinish(apvts.getRawParameterValue("finish")->load() > 0.5f);
     {
@@ -429,8 +434,12 @@ void GelenkbusfahrerProcessor::processBlock(juce::AudioBuffer<float> &buffer, ju
     engine.host(playing, ppq, bpm);
     uiMidi.removeNextBlockOfMessages(midi, n);
     int done = 0;
-    auto renderTo = [&](int a, int b) {
+    auto renderPart = [&](int a, int b) {
         engine.render(nullptr, nullptr, L + a, R + a, b - a, nullptr);
+    };
+    auto renderTo = [&](int from, int to) {
+        glide.render(to - from, [&](int i, float v) { engine.setParam(i, v); },
+                     [&](int at, int k) { renderPart(from + at, from + at + k); });
     };
     for (const auto meta : midi) {
         int at = juce::jlimit(0, n, meta.samplePosition);

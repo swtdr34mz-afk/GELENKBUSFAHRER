@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Turning a knob or automating it is smooth now: levels, effects and modulation amounts no longer move in small steps <!-- no-announce -->
 
 ## 1.7
 - Windows: dragging the window's corner is smooth again. One picture is stretched, and drawn sharp the moment you stop. <!-- no-announce -->
