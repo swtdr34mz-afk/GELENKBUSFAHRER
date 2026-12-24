@@ -14,6 +14,7 @@
 #include "ui/Render.h"
 #include "SectionZoom.h"
 #include "SwtdWelcome.h"
+#include "../common/SwtdPicture.h"
 
 namespace swtdkeep { struct Face { juce::Image img; float scale = 0; }; }   /* the panel's picture, shared by the windows of this plugin */
 
@@ -100,5 +101,6 @@ private:
     bool keysOpen = false;
     double slideFrom = 0.0;                      /* (the drawer's slide: when it began) */
     float scaleNow() const { return (float)getWidth() / (float)GelenkbusfahrerPanel::W; }
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GelenkbusfahrerEditor)
 };
