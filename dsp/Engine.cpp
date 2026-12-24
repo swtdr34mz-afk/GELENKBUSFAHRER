@@ -16,8 +16,8 @@ namespace gb
 namespace
 {
 constexpr int OS = 2, BLOCK = 16;
-inline float knob(const Program &p, int i) { return (float)p.p[i] * 0.001f; }          /* 0..1 */
-inline float bip(const Program &p, int i) { return (float)p.p[i] * 0.002f; }           /* -1..1 */
+inline float knob(const Live &p, int i) { return (float)p.p[i] * 0.001f; }          /* 0..1 */
+inline float bip(const Live &p, int i) { return (float)p.p[i] * 0.002f; }           /* -1..1 */
 inline float fastHz(float semi) { return 440.0f * fexp2((semi - 69.0f) * (1.0f / 12.0f)); }
 
 /* LFO clock divisions (cycles a quarter note: 1, 1/2, 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/32) */
@@ -304,7 +304,7 @@ struct Engine::Impl {
 
 Engine::Engine()
 {
-    programInit(prog);
+    { Program p; programInit(p); prog = p; };
     d = new Impl();
     for (int i = 0; i < NVOICE; i++) d->v[i].rng = 0x9E3779B9u * (uint32_t)(i + 1);
     setVcm(0.5f);
@@ -329,11 +329,11 @@ void Engine::setProgram(const Program &p)
     if (reset) allOff();
 }
 
-static void rebuildArp(Engine::Impl &D, const Program &P);
-void Engine::setParam(int p, int v)
+static void rebuildArp(Engine::Impl &D, const Live &P);
+void Engine::setParam(int p, float v)
 {
     if (p < 0 || p >= NPARAM || prog.p[p] == v) return;
-    prog.p[p] = (int16_t)v;
+    prog.set(p, v);
     if (p == P_MODE) allOff();
     if (p == P_HOLD) {                                                   /* (on: the keys held now are the chord) */
         if (v) { std::memcpy(d->latch, d->held, sizeof(int) * (size_t)d->nHeld); d->nLatch = d->nHeld; }
@@ -362,16 +362,16 @@ int Engine::takeStepChange(int &value)
 
 /* ============================================================== the voices: start, stop === */
 /* (the arpeggio and the sequence play one line: in POLY they use the first voice) */
-static int voiceMode(const Program &) { return VO_MONO; }   /* (a mono synth, as the original) */
+static int voiceMode(const Live &) { return VO_MONO; }   /* (a mono synth, as the original) */
 
 /* the LFO's retrigger: ON every new key, OFF only the first after all were up, FREE never */
-static void lfoKey(Engine::Impl &D, const Program &P, bool first)
+static void lfoKey(Engine::Impl &D, const Live &P, bool first)
 {
     const int r = P.p[P_LRETRIG];
     if (r == LR_ON || (r == LR_OFF && first)) D.lph = 0.0f;
 }
 
-static void startVoice(Engine::Impl &D, const Program &P, Voice &h, int note, float vel, bool legato)
+static void startVoice(Engine::Impl &D, const Live &P, Voice &h, int note, float vel, bool legato)
 {
     const int porta = P.p[P_PORTA];
     h.glideNow = porta == PO_ON || (porta == PO_AUTO && legato);
@@ -395,7 +395,7 @@ static void stopVoice(Voice &h)
 }
 
 /* mono and unison: one line (unison: all six voices on it) */
-static void lineOn(Engine::Impl &D, const Program &P, int note, float vel)
+static void lineOn(Engine::Impl &D, const Live &P, int note, float vel)
 {
     const bool uni = voiceMode(P) == VO_UNISON;
     const bool legato = D.v[0].gate;
@@ -407,7 +407,7 @@ static void lineOff(Engine::Impl &D)
     for (auto &h : D.v) stopVoice(h);
 }
 /* poly: the same key's voice, a free one (the quietest), else the oldest */
-static void polyOn(Engine::Impl &D, const Program &P, int note, float vel)
+static void polyOn(Engine::Impl &D, const Live &P, int note, float vel)
 {
     int best = -1;
     for (int i = 0; i < NVOICE; i++)
@@ -436,13 +436,13 @@ static void polyOff(Engine::Impl &D, int note)
         if (h.gate && h.note == note) stopVoice(h);
 }
 
-static void clockNote(Engine::Impl &D, const Program &P, int note, float vel)
+static void clockNote(Engine::Impl &D, const Live &P, int note, float vel)
 {
     D.playing = std::clamp(note, 0, 127);
     lineOn(D, P, D.playing, vel);
 }
 
-static bool clockActive(const Engine::Impl &D, const Program &P)
+static bool clockActive(const Engine::Impl &D, const Live &P)
 {
     if (D.rec) return false;
     const int mode = P.p[P_MODE];
@@ -451,7 +451,7 @@ static bool clockActive(const Engine::Impl &D, const Program &P)
     return false;
 }
 
-static void rebuildArp(Engine::Impl &D, const Program &P)
+static void rebuildArp(Engine::Impl &D, const Live &P)
 {
     const bool hold = P.p[P_HOLD] != 0;
     const int *src = hold ? D.latch : D.held;
@@ -468,7 +468,7 @@ static void rebuildArp(Engine::Impl &D, const Program &P)
     if (D.arpI >= m) D.arpI = m - 1;
 }
 
-static int arpNext(Engine::Impl &D, const Program &P)
+static int arpNext(Engine::Impl &D, const Live &P)
 {
     const int n = D.nArp;
     if (n <= 0) return -1;
@@ -479,7 +479,7 @@ static int arpNext(Engine::Impl &D, const Program &P)
         if (D.arpI >= n) { D.arpI = n - 2; D.arpDir = -1; }
         if (D.arpI < 0) { D.arpI = 1; D.arpDir = 1; }
     };
-    switch (P.p[P_ARPMODE]) {
+    switch ((int)P.p[P_ARPMODE]) {
     case AM_DOWN: D.arpI = D.arpI <= 0 ? n - 1 : D.arpI - 1; break;
     case AM_DOWNUP: bounce(-1); break;
     case AM_UPDOWN: bounce(1); break;
@@ -659,7 +659,7 @@ void Engine::button(int b)
 void Engine::render(const float *, const float *, float *L, float *R, int n, float *const *chOut)
 {
     Impl &D = *d;
-    const Program &P = prog;
+    const Live &P = prog;
     const bool clockFree = P.p[P_INTCLOCK] != 0 || !D.hostPlaying;
     const double bpm = P.p[P_INTCLOCK] ? (double)P.p[P_TEMPO] : D.hostBpm;
     const float mtune = bip(P, P_MTUNE);
