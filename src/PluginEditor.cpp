@@ -1398,10 +1398,12 @@ void Panel::programMenu(juce::Rectangle<int> screen)
         m.addItem(-1, "(SAVE keeps the sound as a program of your own)", false, false);
     m.addSeparator();
     m.addItem(-2, "Save the sound...");
+    proc.mpeSlide.addTo(m, 900100, true);
     m.addItem(-3, "Graphics: " + juce::String(rvart::isHQ() ? "HQ (switch to SQ, lighter)" : "SQ (switch to HQ)"));
     juce::Component::SafePointer<Panel> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(screen).withMinimumWidth(300), [self](int r) {
         if (!self) return;
+        if (self->proc.mpeSlide.handle(r, 900100)) return;
         if (r > 0) { self->proc.setCurrentProgram(r - 1); self->shownParam = -1; }
         else if (r == -2) self->writeDialog();
         else if (r == -3) {
