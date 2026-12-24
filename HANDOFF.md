@@ -16,13 +16,13 @@
 - Noch nicht: Song Mode, Trigger Edit fuers Arp, Step-Velocity, MPE fuer POLY.
 
 ## Offen
-- Toms Urteil zum Look, Feinschliff nach Baustandard 2a (Abnutzung je Fader, Staub, Licht).
+- swtdr34mz' Urteil zum Look, Feinschliff nach Baustandard 2a (Abnutzung je Fader, Staub, Licht).
 - TipsText.h / ManualText.h kommen aus dem Manual-Eintrag (tools/manuals/content.py der Homepage, Kopie in docs/manual-entry.py).
-- Homepage-Karte, Windows-Testversion an Tom, Release (Notiz mit [major]).
+- Homepage-Karte, Windows-Testversion an swtdr34mz, Release (Notiz mit [major]).
 - Bild-Werkzeug: GELENKBUSFAHRER_NOCLICK=1 GELENKBUSFAHRER_VIEW=1 GelenkbusfahrerShot out.png 1 <programm>
 
 ## Naechster Schritt
-Toms Rueckmeldung zum Panel einarbeiten.
+swtdr34mz' Rueckmeldung zum Panel einarbeiten.
 
 
 ## Stand 15.12.2026, 14:45
