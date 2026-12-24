@@ -10,6 +10,7 @@
 #include <functional>
 #include <thread>
 #include <vector>
+#include "../../common/SwtdPicture.h"
 
 namespace rvart {
 namespace {
@@ -545,7 +546,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
         float scuff[3][4];
         for (int i = 0; i < 3; i++) for (int j = 0; j < 4; j++) scuff[i][j] = vr.nextFloat();
         const int sd = seed;
-        Image img(Image::ARGB, jmax(1, W), jmax(1, W), true);
+        Image img = swtd::picture(Image::ARGB, jmax(1, W), jmax(1, W), true);
         {
             Image::BitmapData bd(img, Image::BitmapData::writeOnly);
             const float cx = (float)W * 0.5f, cy = (float)W * 0.5f;
@@ -847,7 +848,7 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
             float o = std::sqrt(jmax(qx, 0.0f) * jmax(qx, 0.0f) + jmax(qy, 0.0f) * jmax(qy, 0.0f));
             return o + jmin(jmax(qx, qy), 0.0f) - br;
         };
-        Image img(Image::ARGB, jmax(1, W), jmax(1, Hh), true);
+        Image img = swtd::picture(Image::ARGB, jmax(1, W), jmax(1, Hh), true);
         {
             Image::BitmapData bd(img, Image::BitmapData::writeOnly);
             const float cx = (float)W * 0.5f, cy = (float)Hh * 0.5f;
@@ -1051,7 +1052,7 @@ static void renderStar(juce::Graphics &g, juce::Rectangle<float> r, int seed, To
         const float thumbX = (vr.nextFloat() - 0.5f) * 0.5f, thumbY = (vr.nextFloat() - 0.5f) * 0.5f, thumb = use * (0.4f + 0.6f * vr.nextFloat());
         const float flash = vr.nextFloat();     /* (the mould's flash on one flute: a hair of a seam) */
         const int sd = seed;
-        Image img(Image::ARGB, jmax(1, W), jmax(1, W), true);
+        Image img = swtd::picture(Image::ARGB, jmax(1, W), jmax(1, W), true);
         {
             Image::BitmapData bd(img, Image::BitmapData::writeOnly);
             const float cx = (float)W * 0.5f, cy = (float)W * 0.5f;
@@ -1200,7 +1201,7 @@ void chromeLever(juce::Graphics &g, juce::Point<float> c, bool across, float off
         V3 ax = nrm({ top.x - A.x, top.y - A.y, top.z - A.z });
         Lever lv{ A, ax, L };
         const float zmax = hgt + 9.0f;
-        Image img(Image::ARGB, W, H, true);
+        Image img = swtd::picture(Image::ARGB, W, H, true);
         {
             Image::BitmapData bd(img, Image::BitmapData::writeOnly);
             const float VT = VIEW_TAN, k3 = std::sqrt(1.0f + VT * VT);

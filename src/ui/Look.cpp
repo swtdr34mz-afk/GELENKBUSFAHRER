@@ -6,6 +6,7 @@
 #include "../SectionZoom.h"
 #include "BinaryData.h"
 #include <map>
+#include "../../common/SwtdPicture.h"
 
 namespace rvui
 {
@@ -29,8 +30,8 @@ static Store &get()
         store->t[1] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansBold_ttf, BinaryData::FiraSansBold_ttfSize);
         store->t[2] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansExtraBold_ttf, BinaryData::FiraSansExtraBold_ttfSize);
         store->t[3] = juce::Typeface::createSystemTypefaceFor(BinaryData::AnonymousProBold_ttf, BinaryData::AnonymousProBold_ttfSize);
-        store->autograph = juce::ImageFileFormat::loadFrom(BinaryData::autograph_png, BinaryData::autograph_pngSize);
-        store->tag = juce::ImageFileFormat::loadFrom(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
+        store->autograph = swtd::soft(juce::ImageFileFormat::loadFrom(BinaryData::autograph_png, BinaryData::autograph_pngSize));
+        store->tag = swtd::soft(juce::ImageFileFormat::loadFrom(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize));
     }
     return *store;
 }
@@ -697,7 +698,7 @@ static juce::Image makeCoat(float sc)
     const int T = 512;
     Random rnd(7719);
     auto h = coatHeight(sc, rnd);
-    Image im(Image::ARGB, T, T, true);
+    Image im = swtd::picture(Image::ARGB, T, T, true);
     Image::BitmapData bd(im, Image::BitmapData::writeOnly);
     const float LX = -0.55f, LY = -0.68f, LZ = 0.48f, ln = std::sqrt(LX * LX + LY * LY + LZ * LZ);
     const float lx = LX / ln, ly = LY / ln, lz = LZ / ln, k = 0.9f;
@@ -734,7 +735,7 @@ static juce::Image makeGlint(float tileSc, int W, int H)
             nxs[(size_t)(y * T + x)] = -(h[(size_t)(y * T + (x + 1) % T)] - h[(size_t)(y * T + (x + T - 1) % T)]) * k;
             nys[(size_t)(y * T + x)] = -(h[(size_t)(((y + 1) % T) * T + x)] - h[(size_t)(((y + T - 1) % T) * T + x)]) * k;
         }
-    Image im(Image::ARGB, W, H, true);
+    Image im = swtd::picture(Image::ARGB, W, H, true);
     Image::BitmapData bd(im, Image::BitmapData::writeOnly);
     const float Wf = (float)W, Hf = (float)H;
     /* (the lamp: up left, a little in front, about half the sheet's width above it; the eye: in front, above the
@@ -1446,7 +1447,7 @@ void drawAutograph(juce::Graphics &g, juce::Rectangle<float> area, float angle, 
         return;
     const float W = area.getWidth(), H = area.getHeight();
     const int iw = jmax(1, (int)std::ceil(W * sc)), ih = jmax(1, (int)std::ceil(H * sc));
-    Image ink(Image::ARGB, iw, ih, true);
+    Image ink = swtd::picture(Image::ARGB, iw, ih, true);
     {
         Graphics ig(ink);
         ig.setColour(Colour(0xffdfe2ea));
