@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (GELENKBUSFAHRER) */
 #include "Presets.h"
+#include "EnvReach.h"
 #include <cstdio>
 #include <initializer_list>
 #include <vector>
@@ -60,6 +61,8 @@ std::vector<Program> build()
         {P_A1, 0}, {P_D1, 300}, {P_S1, 100}, {P_R1, 200}, {P_A2, 0}, {P_D2, 420}, {P_S2, 600}, {P_R2, 160},
         {P_DRIVE, 380}, {P_MVOL, 700}},
         {48, 60, R, 48, 58, 48, T, 55, 48, 63, 48, R, 60, 48, 51, 53}));
+    for (auto &p : v)   /* (made with the envelope's shorter reach: the same sound on the longer one) */
+        for (int i : {(int)P_FENV}) p.p[i] = (int16_t)swtd_reach_upgrade(&ENV_REACH, (float)p.p[i]);
     return v;
 }
 const std::vector<Program> &all()

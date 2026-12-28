@@ -2,6 +2,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (GELENKBUSFAHRER) */
 #include "Engine.h"
+#include "EnvReach.h"
 #include "Finish.h"
 #include "Space.h"
 #include "swtd_vcm.h"
@@ -770,6 +771,7 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
         const float sk = 1.0f - std::exp(-1.0f / (0.012f * sr));
         const float mv = knob(P, P_MVOL), mg = mv * mv * 1.3f * (nv > 1 ? 0.55f : 1.0f);
         const float vmod = knob(P, P_VMOD), venv = knob(P, P_VENV), pwm = knob(P, P_PWM), fenv = knob(P, P_FENV), fmod = knob(P, P_FMOD);
+        const float fenvMore = swtd_reach_more(&ENV_REACH, (float)P.p[P_FENV]);
         const int psrc = P.p[P_PWMSRC];
         const float track = knob(P, P_TRACK);
         const float tgCut = knob(P, P_CUT), tgRes = knob(P, P_RES), tgDrive = knob(P, P_DRIVE);
@@ -859,7 +861,7 @@ void Engine::render(const float *, const float *, float *L, float *R, int n, flo
                 const float pw = 0.5f - 0.46f * clampf(pwAmt, 0.0f, 1.0f);
                 /* -- the cutoff */
                 float cutT = cut0 + cd.cutoff * 12.0f + ((float)h.note - 60.0f) * track;
-                cutT += fenv * (0.35f + 0.65f * fenv) * 84.0f * env1;
+                cutT += (fenv * (0.35f + 0.65f * fenv) * 84.0f + fenvMore) * env1;
                 if (!noiseMod) cutT += lfo * fmod * fmod * 48.0f;
                 cutT += D.bend * bvcf * 36.0f + D.at * 24.0f + (D.cc74 - 0.5f) * 72.0f;
                 h.cutSm += (cutT - h.cutSm) * 0.25f;
